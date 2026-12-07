@@ -100,7 +100,7 @@ describe('access through the Data API', () => {
 });
 
 describe('rebuild trigger', () => {
-  it('sends one request per statement with the shared secret', async () => {
+  it('sends one request per statement with the database token', async () => {
     await db.exec(`delete from net.calls`);
     await db.exec(`insert into vault.decrypted_secrets values ('site_url', 'https://site.example/'), ('revalidate_secret', 's3cret')`);
     await db.exec(`update public.projects set featured = featured`);

@@ -9,12 +9,10 @@ The order matters a little: Vercel comes first because the other platforms need 
 
 You need accounts on Vercel, Supabase, Cloudflare, AWS and GitHub, plus Node.js 22 and the AWS CLI.
 
-Create one random shared secret. Vercel, Supabase and the Cloudflare Worker all use it to request page
-rebuilds, so keep it somewhere safe.
-
-```bash
-openssl rand -hex 32
-```
+Supabase and the Cloudflare Worker each ask Vercel to rebuild pages, and each uses a random token of its
+own to do it. Each token is created where it is used and never copied anywhere. Vercel keeps only the
+SHA-256 digest of each one, which can check a token but cannot be used as one. Note the two digests as you
+go, for step 5.
 
 ## 1. Vercel
 
@@ -32,12 +30,15 @@ openssl rand -hex 32
 1. Create a project in the **Sydney** region on the free plan.
 2. In the SQL editor, run `supabase/migrations/20261207000000_portfolio_content.sql`, then run
    `supabase/seed.sql`.
-3. Store the site URL and the shared secret in Vault, so the database can ask Vercel to rebuild pages
-   when content changes:
+3. Store the site URL and a new random token in Vault, so the database can ask Vercel to rebuild pages
+   when content changes. The last query prints the token's digest for Vercel. The token itself stays in
+   Vault.
 
    ```sql
    select vault.create_secret('https://your-site.vercel.app', 'site_url');
-   select vault.create_secret('<shared secret>', 'revalidate_secret');
+   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'revalidate_secret');
+   select encode(sha256(convert_to(decrypted_secret, 'UTF8')), 'hex') as digest
+   from vault.decrypted_secrets where name = 'revalidate_secret';
    ```
 
 4. From **Project Settings**, copy the project URL and the publishable key. The publishable key is safe
@@ -69,18 +70,24 @@ Edit the `vars` block in `wrangler.jsonc`:
 | `SUPABASE_URL` | The Supabase project URL |
 | `SUPABASE_KEY` | The Supabase publishable key |
 
-Then add the two secrets and deploy:
+Then deploy, give the Worker a token of its own and print that token's digest for Vercel:
 
 ```bash
-npx wrangler secret put GITHUB_TOKEN        # fine-grained token with read-only access to public repositories
-npx wrangler secret put REVALIDATE_SECRET   # the shared secret
 npx wrangler deploy
-npm run upload-media                        # copies apps/web/public/media to R2
+TOKEN=$(openssl rand -hex 32)
+printf %s "$TOKEN" | npx wrangler secret put REVALIDATE_SECRET
+printf %s "$TOKEN" | shasum -a 256          # the digest for Vercel
+unset TOKEN
+npx wrangler secret put GITHUB_TOKEN        # optional, a fine-grained read-only token for public repositories
 ```
 
 Wrangler creates the KV namespace and R2 bucket on the first deploy. Cloudflare may ask for a payment
 method before it turns R2 on, even though use inside the free allowance costs nothing. If you would rather
 skip R2, leave `NEXT_PUBLIC_MEDIA_URL` empty on Vercel and the screenshots are served by Vercel instead.
+
+There is nothing to upload. The first time a screenshot is requested, the Worker copies it from the site's
+`/media` folder into R2 and serves it from there. Only image and video files up to 10 MB are copied.
+`npm run upload-media` still copies them all ahead of time if you prefer.
 
 The GitHub token matters more than it looks. Without one, GitHub allows 60 requests an hour per IP
 address, and Workers share their outgoing addresses with many other customers.
@@ -132,7 +139,7 @@ Add these environment variables in the Vercel project, then redeploy. Values tha
 | `NEXT_PUBLIC_MEDIA_URL` | The Worker URL followed by `/media` |
 | `NEXT_PUBLIC_CONTACT_URL` | `ContactUrl` from the AWS deploy, without the trailing slash |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | The Turnstile site key |
-| `REVALIDATE_SECRET` | The shared secret |
+| `REVALIDATE_TOKEN_HASHES` | The two digests from Supabase and the Worker, separated by a comma |
 
 ## 6. Check it
 

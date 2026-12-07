@@ -110,10 +110,11 @@ $$;
 revoke execute on function public.ping() from public;
 grant execute on function public.ping() to anon, authenticated;
 
--- Ask Vercel to rebuild the pages when content changes. The site URL and shared secret live in
--- Vault, so they never appear in SQL or in the dashboard's table editor:
+-- Ask Vercel to rebuild the pages when content changes. The site URL and the database's own token
+-- live in Vault, so they never appear in SQL or in the dashboard's table editor. Vercel keeps only the
+-- token's SHA-256 digest, in REVALIDATE_TOKEN_HASHES (see docs/deployment.md):
 --   select vault.create_secret('https://your-site.vercel.app', 'site_url');
---   select vault.create_secret('<the REVALIDATE_SECRET set on Vercel>', 'revalidate_secret');
+--   select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'revalidate_secret');
 -- Without those secrets the trigger does nothing, and pages still refresh within the hour.
 create extension if not exists pg_net with schema extensions;
 

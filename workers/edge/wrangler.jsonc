@@ -10,20 +10,23 @@
   // The odd minute keeps the job away from the top of the hour, when most cron jobs run.
   "triggers": { "crons": ["17 */6 * * *"] },
 
-  // Created automatically on the first deploy. Wrangler writes the namespace id back here.
-  "kv_namespaces": [{ "binding": "CACHE" }],
+  // Holds the GitHub snapshot. Remove the id to have Wrangler create a new namespace on deploy.
+  "kv_namespaces": [{ "binding": "CACHE", "id": "92268f179b254b21a47cdc40ff09a2ba" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
 
   "vars": {
     // Comma-separated. A * matches one hostname label, for Vercel preview URLs.
-    "ALLOWED_ORIGINS": "http://localhost:3000",
-    // The deployed site, used to call /api/revalidate after a refresh. Leave empty to skip.
-    "SITE_URL": "",
-    // Supabase project URL and publishable key, used for the keep-alive query. Leave empty to skip.
-    "SUPABASE_URL": "",
-    "SUPABASE_KEY": ""
+    "ALLOWED_ORIGINS": "https://portfolio-site-gamma-wheat-23.vercel.app,http://localhost:3000",
+    // The deployed site. The Worker calls its /api/revalidate after a refresh and copies new
+    // screenshots from its /media folder into R2. Leave empty to skip both.
+    "SITE_URL": "https://portfolio-site-gamma-wheat-23.vercel.app",
+    // Supabase project URL and publishable key, used for the keep-alive query. Both are public
+    // values that the site also sends to browsers. Leave empty to skip.
+    "SUPABASE_URL": "https://suicvnvdxiwruxadnmrs.supabase.co",
+    "SUPABASE_KEY": "sb_publishable_sjwLntHGWsOdlkzB3gT4Fg_8XCNfpZs"
   }
   // Secrets, set with `npx wrangler secret put <NAME>`:
-  //   GITHUB_TOKEN       fine-grained token with read-only access to public repositories
-  //   REVALIDATE_SECRET  the same value as REVALIDATE_SECRET on Vercel
+  //   GITHUB_TOKEN       optional fine-grained token with read-only access to public repositories
+  //   REVALIDATE_SECRET  a long random token of the Worker's own. Vercel keeps only its SHA-256
+  //                      digest, in REVALIDATE_TOKEN_HASHES, so the token itself is never copied.
 }

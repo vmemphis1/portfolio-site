@@ -34,6 +34,8 @@ export function fakeR2(objects: Record<string, StoredObject>) {
     },
   });
   return {
+    objects,
+    puts: [] as string[],
     async head(key: string) {
       const object = objects[key];
       return object ? meta(key, object) : null;
@@ -44,18 +46,25 @@ export function fakeR2(objects: Record<string, StoredObject>) {
       if (options?.onlyIf?.get('If-None-Match') === `"${object.etag}"`) return meta(key, object);
       return { ...meta(key, object), body: new Response(object.body).body };
     },
+    async put(key: string, value: ArrayBuffer | string, options?: { httpMetadata?: { contentType?: string } }) {
+      const body = typeof value === 'string' ? value : new TextDecoder().decode(value);
+      objects[key] = { body, contentType: options?.httpMetadata?.contentType, etag: `copied-${this.puts.length + 1}` };
+      this.puts.push(key);
+      return meta(key, objects[key]);
+    },
   };
 }
 
 export function makeEnv(overrides: Partial<Record<keyof Env, unknown>> = {}) {
   const kv = new FakeKV();
+  const media = fakeR2({ 'kindred/discover.webp': { body: 'RIFF....WEBP', contentType: 'image/webp', etag: 'abc123' } });
   const env = {
     CACHE: kv,
-    MEDIA: fakeR2({ 'kindred/discover.webp': { body: 'RIFF....WEBP', contentType: 'image/webp', etag: 'abc123' } }),
+    MEDIA: media,
     ALLOWED_ORIGINS: 'https://example.com, https://portfolio-*.vercel.app/',
     ...overrides,
   } as unknown as Env;
-  return { env, kv };
+  return { env, kv, media };
 }
 
 /** A GitHub API answer for one repository and its newest commit. */

@@ -1,15 +1,12 @@
-import { localContent, repoFullName } from '@portfolio/content';
 import type { Env } from './env';
-
-export const bundledRepos = (): string[] => [
-  ...new Set(localContent.projects.map(repoFullName).filter((name): name is string => name !== null)),
-];
+import { GITHUB_KEY, type GithubCache } from './github';
 
 /**
  * The repositories to track. Reading them from Supabase doubles as the keep-alive query that stops
- * the free project pausing. The list bundled with the Worker is used when Supabase is not set up or fails.
+ * the free project pausing. When Supabase is not set up or fails, the Worker keeps tracking the
+ * repositories in its last GitHub snapshot, so a database outage never empties the site's data.
  */
-export async function repoList(env: Env): Promise<{ repos: string[]; source: 'supabase' | 'bundled' }> {
+export async function repoList(env: Env): Promise<{ repos: string[]; source: 'supabase' | 'snapshot' }> {
   if (env.SUPABASE_URL && env.SUPABASE_KEY) {
     try {
       const url = `${env.SUPABASE_URL.replace(/\/+$/, '')}/rest/v1/projects?select=repo_owner,repo_name&published=is.true`;
@@ -22,8 +19,9 @@ export async function repoList(env: Env): Promise<{ repos: string[]; source: 'su
       const repos = rows.flatMap((row) => (row.repo_owner && row.repo_name ? [`${row.repo_owner}/${row.repo_name}`] : []));
       return { repos: [...new Set(repos)], source: 'supabase' };
     } catch (error) {
-      console.warn('Supabase query failed, using the bundled repository list:', error instanceof Error ? error.message : error);
+      console.warn('Supabase query failed, using the repositories in the last snapshot:', error instanceof Error ? error.message : error);
     }
   }
-  return { repos: bundledRepos(), source: 'bundled' };
+  const snapshot = await env.CACHE.get<GithubCache>(GITHUB_KEY, 'json');
+  return { repos: Object.values(snapshot?.repos ?? {}).map((entry) => entry.repo), source: 'snapshot' };
 }
