@@ -172,7 +172,7 @@ export default async function StackPage() {
             label="Screenshots"
             live={mediaLive}
             value={mediaLive ? 'Cloudflare R2 through the Worker' : 'Files bundled with the site'}
-            detail={mediaLive ? 'Served with no egress fees.' : 'Served by Vercel until they are uploaded to R2.'}
+            detail={mediaLive ? 'Copied from the site on first request, then served with no egress fees.' : 'Served by Vercel until the Worker is connected.'}
           />
           <SourceRow
             label="Contact form"

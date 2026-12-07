@@ -108,5 +108,6 @@ All project write-ups live in `packages/content/src`. There are two ways to chan
 2. **In Supabase.** Edit rows in the table editor. The site rebuilds the affected pages within seconds.
    Copy the change back into `packages/content` when convenient, so the fallback copy stays current.
 
-Screenshots go in `apps/web/public/media/<project-slug>/` as WebP files, then
-`npm run upload-media -w @portfolio/edge` copies them to R2.
+Screenshots go in `apps/web/public/media/<project-slug>/` as WebP files. Once the site is deployed, the
+Worker copies each one into R2 the first time it is requested, so there is no upload step.
+`npm run upload-media -w @portfolio/edge` can still copy them all ahead of time.
