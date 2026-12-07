@@ -1,0 +1,81 @@
+import type { Env } from '../src/env';
+
+/** In-memory stand-ins for the KV and R2 bindings, enough for the Worker's own calls. */
+export class FakeKV {
+  store = new Map<string, string>();
+  writes = 0;
+
+  async get(key: string, options?: string | { type?: string }) {
+    const value = this.store.get(key);
+    if (value === undefined) return null;
+    const type = typeof options === 'string' ? options : options?.type;
+    return type === 'json' ? JSON.parse(value) : value;
+  }
+
+  async put(key: string, value: string) {
+    this.writes += 1;
+    this.store.set(key, value);
+  }
+}
+
+interface StoredObject {
+  body: string;
+  contentType?: string;
+  etag: string;
+}
+
+export function fakeR2(objects: Record<string, StoredObject>) {
+  const meta = (key: string, object: StoredObject) => ({
+    key,
+    size: object.body.length,
+    httpEtag: `"${object.etag}"`,
+    writeHttpMetadata(headers: Headers) {
+      if (object.contentType) headers.set('Content-Type', object.contentType);
+    },
+  });
+  return {
+    async head(key: string) {
+      const object = objects[key];
+      return object ? meta(key, object) : null;
+    },
+    async get(key: string, options?: { onlyIf?: Headers }) {
+      const object = objects[key];
+      if (!object) return null;
+      if (options?.onlyIf?.get('If-None-Match') === `"${object.etag}"`) return meta(key, object);
+      return { ...meta(key, object), body: new Response(object.body).body };
+    },
+  };
+}
+
+export function makeEnv(overrides: Partial<Record<keyof Env, unknown>> = {}) {
+  const kv = new FakeKV();
+  const env = {
+    CACHE: kv,
+    MEDIA: fakeR2({ 'kindred/discover.webp': { body: 'RIFF....WEBP', contentType: 'image/webp', etag: 'abc123' } }),
+    ALLOWED_ORIGINS: 'https://example.com, https://portfolio-*.vercel.app/',
+    ...overrides,
+  } as unknown as Env;
+  return { env, kv };
+}
+
+/** A GitHub API answer for one repository and its newest commit. */
+export function githubResponse(url: string): Response {
+  const match = url.match(/repos\/([^/]+\/[^/?]+)(\/commits)?/);
+  const name = match?.[1] ?? 'unknown/unknown';
+  if (name.endsWith('/private-repo')) return new Response('{"message":"Not Found"}', { status: 404 });
+  if (match?.[2]) {
+    return Response.json(
+      [{ sha: 'f00dfacecafebeef', commit: { message: 'Add tests\n\nLonger body', author: null, committer: { date: '2026-12-01T00:00:00Z' } } }],
+      { headers: { Link: `<https://api.github.com/x?per_page=1&page=2>; rel="next", <https://api.github.com/x?per_page=1&page=42>; rel="last"` } },
+    );
+  }
+  return Response.json({
+    full_name: name,
+    html_url: `https://github.com/${name}`,
+    stargazers_count: 3,
+    forks_count: 1,
+    open_issues_count: 0,
+    license: { spdx_id: 'MIT' },
+    pushed_at: '2026-12-01T00:00:00Z',
+  });
+}

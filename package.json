@@ -1,0 +1,27 @@
+{
+  "name": "portfolio-site",
+  "private": true,
+  "description": "Personal portfolio that runs across Vercel, Supabase, Cloudflare and AWS free tiers.",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "workers/*",
+    "infra/*",
+    "supabase"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @portfolio/web",
+    "build": "npm run build -w @portfolio/web",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "seed": "tsx scripts/generate-seed.ts",
+    "check": "npm run typecheck && npm run test"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}

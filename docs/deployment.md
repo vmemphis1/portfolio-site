@@ -1,0 +1,182 @@
+# Deployment guide
+
+This guide sets up all four platforms on free plans. It takes about an hour the first time. Each step
+can be done on its own, because the site keeps working with whatever is connected so far.
+
+The order matters a little: Vercel comes first because the other platforms need the site's address.
+
+## Before you start
+
+You need accounts on Vercel, Supabase, Cloudflare, AWS and GitHub, plus Node.js 22 and the AWS CLI.
+
+Create one random shared secret. Vercel, Supabase and the Cloudflare Worker all use it to request page
+rebuilds, so keep it somewhere safe.
+
+```bash
+openssl rand -hex 32
+```
+
+## 1. Vercel
+
+1. Import the GitHub repository in Vercel.
+2. Set **Root Directory** to `apps/web`. Vercel detects Next.js and installs the npm workspaces from the
+   repository root.
+3. Deploy. The site works straight away with the bundled content.
+4. Note the production address, for example `https://your-site.vercel.app`. The rest of this guide calls
+   it the site URL.
+
+`apps/web/vercel.json` pins functions to Sydney (`syd1`), next to the Supabase and AWS regions.
+
+## 2. Supabase
+
+1. Create a project in the **Sydney** region on the free plan.
+2. In the SQL editor, run `supabase/migrations/20261207000000_portfolio_content.sql`, then run
+   `supabase/seed.sql`.
+3. Store the site URL and the shared secret in Vault, so the database can ask Vercel to rebuild pages
+   when content changes:
+
+   ```sql
+   select vault.create_secret('https://your-site.vercel.app', 'site_url');
+   select vault.create_secret('<shared secret>', 'revalidate_secret');
+   ```
+
+4. From **Project Settings**, copy the project URL and the publishable key. The publishable key is safe
+   in the browser because row level security makes it read-only.
+
+Prefer the CLI? `npx supabase link --project-ref <ref>` followed by `npx supabase db push` applies the
+migration, and `psql` with the connection string runs the seed.
+
+## 3. Cloudflare
+
+### Turnstile
+
+In the Cloudflare dashboard, add a Turnstile widget in **Managed** mode. Add the site's hostname and
+`localhost` as allowed hostnames. Keep the site key for Vercel and the secret key for AWS.
+
+### Worker, KV and R2
+
+```bash
+cd workers/edge
+npx wrangler login
+```
+
+Edit the `vars` block in `wrangler.jsonc`:
+
+| Variable | Value |
+| --- | --- |
+| `ALLOWED_ORIGINS` | The site URL and `http://localhost:3000`, comma-separated. `https://your-site-*.vercel.app` also allows preview deployments. |
+| `SITE_URL` | The site URL |
+| `SUPABASE_URL` | The Supabase project URL |
+| `SUPABASE_KEY` | The Supabase publishable key |
+
+Then add the two secrets and deploy:
+
+```bash
+npx wrangler secret put GITHUB_TOKEN        # fine-grained token with read-only access to public repositories
+npx wrangler secret put REVALIDATE_SECRET   # the shared secret
+npx wrangler deploy
+npm run upload-media                        # copies apps/web/public/media to R2
+```
+
+Wrangler creates the KV namespace and R2 bucket on the first deploy. Cloudflare may ask for a payment
+method before it turns R2 on, even though use inside the free allowance costs nothing. If you would rather
+skip R2, leave `NEXT_PUBLIC_MEDIA_URL` empty on Vercel and the screenshots are served by Vercel instead.
+
+The GitHub token matters more than it looks. Without one, GitHub allows 60 requests an hour per IP
+address, and Workers share their outgoing addresses with many other customers.
+
+Check it works by opening `https://portfolio-edge.<your-subdomain>.workers.dev/ping` and `/github`.
+
+## 4. AWS
+
+Use a profile or SSO session with permission to deploy CloudFormation stacks, then:
+
+```bash
+cd infra/aws
+
+# Once per account and region. This creates a small S3 bucket for deployment files.
+npx cdk bootstrap aws://<account-id>/ap-southeast-2
+
+# The Turnstile secret key, stored encrypted and free in Parameter Store.
+aws ssm put-parameter --region ap-southeast-2 --name /portfolio/turnstile-secret \
+  --type SecureString --value '<turnstile secret key>'
+
+npx cdk deploy \
+  -c notifyEmail=you@example.com \
+  -c allowedOrigins=https://your-site.vercel.app,http://localhost:3000
+```
+
+AWS sends a confirmation email for the SNS subscription. Click the link, or messages are not delivered.
+The deploy prints `ContactUrl`, the Lambda function URL for Vercel.
+
+Optional context values:
+
+| Context | Default | Meaning |
+| --- | --- | --- |
+| `budgetLimitUsd` | `1` | Monthly budget. Emails go out at 80% of actual and 100% of forecast spend. |
+| `reservedConcurrency` | none | Caps simultaneous runs. New accounts often have a quota of 10, which leaves nothing to reserve, so this is off by default. |
+| `turnstileSecretParameter` | `/portfolio/turnstile-secret` | Parameter Store name of the Turnstile secret |
+
+## 5. Connect Vercel to everything
+
+Add these environment variables in the Vercel project, then redeploy. Values that start with
+`NEXT_PUBLIC_` are built into the pages, so a redeploy is needed whenever they change.
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | The site URL |
+| `NEXT_PUBLIC_SUPABASE_URL` | The Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_KEY` | The Supabase publishable key |
+| `NEXT_PUBLIC_SUPABASE_REGION` | `ap-southeast-2` |
+| `NEXT_PUBLIC_EDGE_URL` | The Worker URL, for example `https://portfolio-edge.<subdomain>.workers.dev` |
+| `NEXT_PUBLIC_MEDIA_URL` | The Worker URL followed by `/media` |
+| `NEXT_PUBLIC_CONTACT_URL` | `ContactUrl` from the AWS deploy, without the trailing slash |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | The Turnstile site key |
+| `REVALIDATE_SECRET` | The shared secret |
+
+## 6. Check it
+
+- The **Stack** page shows **Live** for content, GitHub activity, screenshots and the contact form.
+- The live response test shows a time for all four platforms.
+- Editing a project title in the Supabase table editor changes the site within a few seconds.
+- A test message from the **Contact** page arrives by email.
+
+## Free tier guardrails
+
+Allowances were checked in December 2026. Expected use assumes about 2,000 visits a month.
+
+| Platform | Allowance | Expected use | At the limit |
+| --- | --- | --- | --- |
+| Vercel Hobby | 100 GB transfer, 1,000,000 edge requests, 1,000,000 function invocations, 4 hours of active CPU a month | Under 2 GB, about 60,000 requests, under 5,000 invocations | Paused, never billed |
+| Cloudflare Workers | 100,000 requests a day, 10 ms CPU per request | About 400 a day, under 5 ms | Requests fail until midnight UTC |
+| Cloudflare KV | 100,000 reads and 1,000 writes a day | 4 writes a day | Requests fail until midnight UTC |
+| Cloudflare R2 | 10 GB storage, 1,000,000 writes and 10,000,000 reads a month, free downloads | Under 5 MB, about 10,000 reads | Never billed on the free allowance |
+| Supabase Free | 500 MB database, 5 GB egress, pause after 7 days idle | Under 1 MB, under 50 MB | Restricted, never billed |
+| AWS Lambda | 1,000,000 requests and 400,000 GB-seconds a month | Under 2,000 requests | Billed |
+| AWS DynamoDB | 25 GB and 25 read and write units | 1 unit each, a few KB | Billed |
+| AWS SNS | 1,000 emails a month | One per message | Billed |
+
+What keeps AWS at zero:
+
+- The Turnstile token is checked before anything is written or sent, so bots cannot run up usage.
+- Each network can send at most five messages an hour.
+- DynamoDB has one provisioned read and write unit. Heavy traffic is throttled, not billed.
+- Messages expire after 90 days and logs after one week.
+- A US$1 budget emails a warning, and alarms report errors and throttling.
+- Nothing in the stack charges by the hour. There is no API Gateway, NAT gateway, Secrets Manager or
+  customer-managed KMS key, and a test fails if one is added.
+
+New AWS accounts start on a six-month free plan with credits. After it ends, the account moves to the paid
+plan, where the always-free allowances above still apply.
+
+## Troubleshooting
+
+- **The Stack page says Fallback for content.** Supabase is paused, unreachable or not configured. Restore
+  the project from the Supabase dashboard. Visitors keep seeing the bundled content meanwhile.
+- **GitHub activity never updates.** Run `npx wrangler tail` in `workers/edge` and wait for the next cron
+  run at 17 minutes past every sixth hour UTC. A missing or expired `GITHUB_TOKEN` is the usual cause.
+- **The contact form says it only accepts messages from the portfolio site.** Add the exact origin to
+  `allowedOrigins` and deploy the CDK stack again.
+- **The contact form says the security check failed.** Add the site's hostname to the Turnstile widget.
+- **The CDK deploy fails on reserved concurrency.** Leave `reservedConcurrency` unset, or ask AWS to raise
+  the account's concurrency quota.

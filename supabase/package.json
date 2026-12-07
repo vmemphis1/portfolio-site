@@ -1,0 +1,14 @@
+{
+  "name": "@portfolio/database",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Supabase schema and seed, tested against an in-process Postgres.",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "vitest": "^5.1.2"
+  }
+}

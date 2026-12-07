@@ -1,0 +1,81 @@
+# Architecture notes
+
+The site has three goals. It should show each platform's real strengths and weaknesses, cost nothing to
+run, and stay up when any one platform is down. These notes record the main decisions and what each one
+trades away.
+
+## Pages: static first
+
+Every page is generated ahead of time and cached on Vercel's CDN. Data fetches carry cache tags
+(`content` and `github`), and pages regenerate at most once an hour. When content changes, Supabase calls
+`/api/revalidate`, which expires the `content` tag at once, so the next visitor gets a fresh page.
+
+- **Gained:** no visitor waits on Supabase, Cloudflare or GitHub, and function usage stays tiny.
+- **Given up:** a change made outside Supabase, such as a new GitHub commit, can take up to six hours to
+  appear, because that is how often the Worker refreshes GitHub data.
+
+## Content: Supabase with a bundled fallback
+
+Supabase is the source of truth once connected, and its table editor works as a free CMS. The same content
+is bundled with the site in `packages/content`. Rows from Supabase are validated before use, and anything
+invalid or unreachable falls back to the bundled copy.
+
+- **Gained:** a paused free project, an outage or a bad edit never breaks the site.
+- **Given up:** two copies of the content. A test fails when `supabase/seed.sql` drifts from the bundled copy,
+  and the README describes how to keep them in step.
+
+The database is read-only to the public key. Row level security allows `select` only, and the migration also
+revokes write privileges from the API roles. The rebuild trigger lives in a `private` schema that the Data
+API does not expose, runs with an empty `search_path`, and reads the site URL and secret from Vault.
+`pg_net` sends the request after the transaction commits, and any failure is caught, so an edit is never
+blocked by Vercel.
+
+## Edge: one Worker, three jobs
+
+The Worker answers the latency test, serves screenshots from R2 and serves GitHub activity from KV. A Cron
+Trigger refreshes GitHub data every six hours. Before it does, it reads the list of repositories from
+Supabase. That query is also what stops the free Supabase project from pausing after a week.
+
+- GitHub data is one KV key, written four times a day, far under the 1,000 daily writes. A repository that
+  fails keeps its previous entry, and nothing is written if every repository fails.
+- Screenshots are served with week-long browser caching and ETags. R2 has no download fees.
+- The free plan's 10 ms CPU limit is not a problem, because waiting on the network does not count as CPU time.
+
+## Contact form: AWS, chosen for control
+
+The browser posts straight to a Lambda function URL. The function checks the request's origin and the
+Turnstile token, applies a per-network rate limit, writes the message to DynamoDB with a 90-day expiry and
+publishes it to SNS, which emails it.
+
+Every choice favours a fixed cost of zero over convenience:
+
+| Choice | Instead of | Reason |
+| --- | --- | --- |
+| Function URL | API Gateway | Function URLs cost nothing extra. API Gateway is not part of the always-free allowance. |
+| Provisioned DynamoDB, 1 unit each | On-demand | Throttles under load instead of billing. |
+| Parameter Store SecureString | Secrets Manager | Standard parameters are free. Secrets Manager charges per secret each month. |
+| SNS email | SES | No domain to verify. The trade-off is that replies cannot go straight to the sender. |
+| Python standard library and boto3 | Extra packages | Both ship with the runtime, so the function deploys without a build step. |
+| AWS owned encryption key | A KMS key | No charge per request. |
+
+The function's role can write to one table, publish to one topic and read one parameter. Logs record the
+outcome of each request but never the sender's name, email address or message. The rate limit stores a
+hash of the network address, never the address itself.
+
+## The live response test
+
+The Stack page times requests from the visitor's browser to each platform: a Vercel Function, the Worker,
+a Postgres function through the Supabase Data API, and the Lambda function URL. The first request to each
+pays for DNS, the TLS handshake and any cold start, so it is reported on its own. The chart shows the
+median of the next five. Vercel and AWS report whether the first request started a new instance.
+
+The numbers are honest rather than flattering. Cloudflare usually wins because it answers from the nearest
+city, while the other three answer from Sydney, and Lambda's first request is often slow because of its cold
+start. Those are exactly the differences the page exists to show.
+
+## What would change with real traffic
+
+- A custom domain would let the Worker use Cloudflare's Cache API in front of R2 and KV.
+- Supabase Pro would remove the inactivity pause and add daily backups.
+- SES with a verified domain would allow a reply-to address on contact emails.
+- Vercel's Hobby plan is for non-commercial use. A business site would need the Pro plan.

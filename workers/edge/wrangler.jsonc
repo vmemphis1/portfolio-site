@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "portfolio-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+
+  // Refresh GitHub data, ping Supabase and rebuild the site's GitHub tag every six hours.
+  // The odd minute keeps the job away from the top of the hour, when most cron jobs run.
+  "triggers": { "crons": ["17 */6 * * *"] },
+
+  // Created automatically on the first deploy. Wrangler writes the namespace id back here.
+  "kv_namespaces": [{ "binding": "CACHE" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
+
+  "vars": {
+    // Comma-separated. A * matches one hostname label, for Vercel preview URLs.
+    "ALLOWED_ORIGINS": "http://localhost:3000",
+    // The deployed site, used to call /api/revalidate after a refresh. Leave empty to skip.
+    "SITE_URL": "",
+    // Supabase project URL and publishable key, used for the keep-alive query. Leave empty to skip.
+    "SUPABASE_URL": "",
+    "SUPABASE_KEY": ""
+  }
+  // Secrets, set with `npx wrangler secret put <NAME>`:
+  //   GITHUB_TOKEN       fine-grained token with read-only access to public repositories
+  //   REVALIDATE_SECRET  the same value as REVALIDATE_SECRET on Vercel
+}

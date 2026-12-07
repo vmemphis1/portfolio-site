@@ -1,0 +1,143 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Surfaces, inks and the four provider colours. Provider colours are the first four slots of a
+   colour-blind-checked categorical palette, stepped separately for light and dark. */
+:root {
+  color-scheme: light;
+  --page: #fafafa;
+  --surface: #ffffff;
+  --sunken: #f3f3f3;
+  --ink: #191919;
+  --ink-2: #5c5c5c;
+  --ink-3: #858585;
+  --line: rgba(11, 11, 11, 0.1);
+  --line-strong: rgba(11, 11, 11, 0.2);
+  --grid: #e7e7e7;
+  --vercel: #257de0;
+  --cloudflare: #f47230;
+  --supabase: #00b894;
+  --aws: #f2a600;
+  --local: #8a8a8a;
+  --good: #0aac23;
+  --good-text: #006c10;
+  --critical: #dc3c3d;
+  --critical-text: #b3261e;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #151515;
+  --sunken: #1d1d1d;
+  --ink: #efefef;
+  --ink-2: #a6a6a6;
+  --ink-3: #7c7c7c;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --grid: #303030;
+  --vercel: #338ced;
+  --cloudflare: #e76624;
+  --supabase: #00a888;
+  --aws: #d28e05;
+  --local: #8a8a8a;
+  --good: #0aac23;
+  --good-text: #53c556;
+  --critical: #eb6263;
+  --critical-text: #f07171;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-grid: var(--grid);
+  --color-vercel: var(--vercel);
+  --color-cloudflare: var(--cloudflare);
+  --color-supabase: var(--supabase);
+  --color-aws: var(--aws);
+  --color-local: var(--local);
+  --color-good: var(--good);
+  --color-good-text: var(--good-text);
+  --color-critical: var(--critical);
+  --color-critical-text: var(--critical-text);
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--vercel) 28%, transparent);
+  }
+
+  a {
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* Bulleted lists inside project write-ups. */
+  .list-dash > li {
+    position: relative;
+    padding-left: 1.25rem;
+  }
+
+  .list-dash > li::before {
+    content: '';
+    position: absolute;
+    left: 0.1rem;
+    top: 0.72em;
+    width: 0.55rem;
+    height: 1px;
+    background: var(--ink-3);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
