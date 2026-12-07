@@ -4,12 +4,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { localContent } from '@portfolio/content';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildSeed } from '../../scripts/generate-seed';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const migration = read('../migrations/20261207000000_portfolio_content.sql');
 const seed = read('../seed.sql');
+const projectCount = localContent.projects.length;
+const skillCount = localContent.skills.length;
 
 let db: PGlite;
 const rows = async <T>(sql: string) => (await db.query<T>(sql)).rows;
@@ -51,7 +54,7 @@ describe('seed', () => {
     const [counts] = await rows<{ skills: number; projects: number }>(
       'select (select count(*) from public.skills)::int skills, (select count(*) from public.projects)::int projects',
     );
-    expect(counts).toEqual({ skills: 28, projects: 7 });
+    expect(counts).toEqual({ skills: skillCount, projects: projectCount });
   });
 
   it('sends no rebuild request until Vault holds the site URL and secret', async () => {
@@ -65,7 +68,7 @@ describe('access through the Data API', () => {
       projects: await rows<{ slug: string }>('select slug from public.projects'),
       ping: await rows<{ r: { ok: boolean } }>('select public.ping() as r'),
     }));
-    expect(result.projects).toHaveLength(7);
+    expect(result.projects).toHaveLength(projectCount);
     expect(result.ping[0]?.r.ok).toBe(true);
   });
 
@@ -92,7 +95,7 @@ describe('access through the Data API', () => {
       ),
     );
     await db.exec(`update public.projects set published = true where slug = 'carrybot'`);
-    expect(visible).toEqual({ projects: 6, evidence: 0 });
+    expect(visible).toEqual({ projects: projectCount - 1, evidence: 0 });
   });
 });
 
