@@ -10,8 +10,8 @@
   // The odd minute keeps the job away from the top of the hour, when most cron jobs run.
   "triggers": { "crons": ["17 */6 * * *"] },
 
-  // Created automatically on the first deploy. Wrangler writes the namespace id back here.
-  "kv_namespaces": [{ "binding": "CACHE" }],
+  // Holds the GitHub snapshot. Remove the id to have Wrangler create a new namespace on deploy.
+  "kv_namespaces": [{ "binding": "CACHE", "id": "92268f179b254b21a47cdc40ff09a2ba" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
 
   "vars": {
