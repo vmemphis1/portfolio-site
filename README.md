@@ -110,11 +110,3 @@ All project write-ups live in `packages/content/src`. There are two ways to chan
 
 Screenshots go in `apps/web/public/media/<project-slug>/` as WebP files, then
 `npm run upload-media -w @portfolio/edge` copies them to R2.
-
-## Cost
-
-A$0 a month at the expected traffic of about 2,000 visits a month. Vercel, Cloudflare and Supabase stop
-serving rather than billing when a free limit is reached. AWS bills past its free allowance, so the stack
-includes a US$1 monthly budget alert, CloudWatch alarms, provisioned DynamoDB capacity that throttles
-instead of scaling, and a Turnstile check before any work is done. The
-[deployment guide](docs/deployment.md#free-tier-guardrails) lists every allowance and limit.
