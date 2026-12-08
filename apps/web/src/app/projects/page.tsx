@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ProjectFilter } from '@/components/project-filter';
+import { ProjectCard } from '@/components/project-card';
 import { Container, PageHeader } from '@/components/ui';
 import { getContent } from '@/lib/content';
 
@@ -16,7 +16,11 @@ export default async function ProjectsPage() {
   return (
     <Container>
       <PageHeader title="Projects" />
-      <ProjectFilter projects={content.projects} skills={content.skills} />
+      <div className="grid gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-3">
+        {content.projects.map((project, i) => (
+          <ProjectCard key={project.slug} project={project} priority={i < 3} />
+        ))}
+      </div>
     </Container>
   );
 }
