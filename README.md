@@ -1,8 +1,5 @@
 # Portfolio site
 
-The site is a working example of cloud architecture:
-It runs on four platforms and gives each one the job it does best.
-
 | Platform | What it does here | Why this platform |
 | --- | --- | --- |
 | Vercel | Renders and serves every page | Built for Next.js, with static generation, on-demand rebuilds and preview URLs for every push |
