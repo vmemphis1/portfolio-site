@@ -42,16 +42,6 @@ flowchart LR
   lambda --> ddb
   lambda --> sns
 ```
-
-- **Pages** are generated ahead of time and refreshed at most once an hour, or straight away when content
-  changes in Supabase. No visitor ever waits on a database.
-- **Content** lives in Supabase. A database trigger calls `/api/revalidate` on Vercel whenever a row changes.
-- **GitHub activity** is collected by a Cloudflare Cron Trigger every six hours and stored in KV. The same job
-  queries Supabase, which stops the free project from pausing after a week of inactivity.
-- **Screenshots** are served from R2 through the Worker.
-- **Contact messages** go straight from the browser to a Lambda function in Sydney. It checks the Turnstile
-  token, applies a per-network rate limit, stores the message in DynamoDB for 90 days and emails it through SNS.
-
 ## Repository layout
 
 | Folder | Contents |
