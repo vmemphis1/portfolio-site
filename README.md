@@ -1,18 +1,11 @@
 # Portfolio site
 
-A personal portfolio for employers. It summarises each GitHub project with its learning objectives, the
-skills it developed and the main takeaways. The site itself is a working example of cloud architecture:
-it runs on four platforms, gives each one the job it does best, and stays inside every free plan.
-
 | Platform | What it does here | Why this platform |
 | --- | --- | --- |
 | Vercel | Renders and serves every page | Built for Next.js, with static generation, on-demand rebuilds and preview URLs for every push |
 | Supabase | Stores projects and skills in Postgres | A real relational database with an instant API, row level security and a table editor that works as a CMS |
 | Cloudflare | Edge API, GitHub data cache, screenshots and bot protection | Runs in every Cloudflare location with no cold start, R2 has no download fees, and free limits never bill |
 | AWS | Contact form pipeline | Fine-grained permissions, full Python and infrastructure as code, with a budget alert because AWS has no spending cap |
-
-The Stack page on the live site explains the trade-offs in detail, runs a live response test against all
-four platforms and shows the free-tier budget for each one.
 
 ## How it fits together
 
@@ -49,20 +42,6 @@ flowchart LR
   lambda --> ddb
   lambda --> sns
 ```
-
-- **Pages** are generated ahead of time and refreshed at most once an hour, or straight away when content
-  changes in Supabase. No visitor ever waits on a database.
-- **Content** lives in Supabase. A database trigger calls `/api/revalidate` on Vercel whenever a row changes.
-- **GitHub activity** is collected by a Cloudflare Cron Trigger every six hours and stored in KV. The same job
-  queries Supabase, which stops the free project from pausing after a week of inactivity.
-- **Screenshots** are served from R2 through the Worker.
-- **Contact messages** go straight from the browser to a Lambda function in Sydney. It checks the Turnstile
-  token, applies a per-network rate limit, stores the message in DynamoDB for 90 days and emails it through SNS.
-
-Every external service is optional. Without configuration the site uses the content bundled in
-`packages/content`, the screenshots in `apps/web/public/media` and a GitHub snapshot, and the contact form
-shows that it is offline. A platform outage degrades one feature instead of taking the site down.
-
 ## Repository layout
 
 | Folder | Contents |
@@ -97,17 +76,3 @@ python3 -m pytest infra/aws/lambda/tests   # Lambda handler tests (needs pytest)
 
 The database tests run the real migration and seed in PGlite, an in-process Postgres, so they need no
 Supabase account. GitHub Actions runs all of these on every push and pull request.
-
-## Editing content
-
-All project write-ups live in `packages/content/src`. There are two ways to change them.
-
-1. **In the code.** Edit the files, run `npm run seed` to regenerate `supabase/seed.sql`, then run that file
-   in the Supabase SQL editor. The bundled copy and the database stay identical, and a test fails if the
-   seed is out of date.
-2. **In Supabase.** Edit rows in the table editor. The site rebuilds the affected pages within seconds.
-   Copy the change back into `packages/content` when convenient, so the fallback copy stays current.
-
-Screenshots go in `apps/web/public/media/<project-slug>/` as WebP files. Once the site is deployed, the
-Worker copies each one into R2 the first time it is requested, so there is no upload step.
-`npm run upload-media -w @portfolio/edge` can still copy them all ahead of time.

@@ -153,11 +153,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
             <dl className="max-w-3xl divide-y divide-line">
               {project.skills.map((s) => (
                 <div key={s.skillId} className="grid gap-1 py-3 first:pt-0 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-6">
-                  <dt className="font-medium">
-                    <Link href={`/skills#${s.skillId}`} className="hover:underline">
-                      {skillName.get(s.skillId) ?? s.skillId}
-                    </Link>
-                  </dt>
+                  <dt className="font-medium">{skillName.get(s.skillId) ?? s.skillId}</dt>
                   <dd className="leading-relaxed text-ink-2">{s.evidence}</dd>
                 </div>
               ))}
