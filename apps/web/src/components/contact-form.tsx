@@ -169,7 +169,7 @@ export function ContactForm() {
       {status.kind === 'sent' ? (
         <p role="status" className="flex items-start gap-2 text-[15px] text-good-text">
           <Check size={18} className="mt-0.5 shrink-0" />
-          Message sent. Thank you, a reply will come by email.
+          Message sent.
         </p>
       ) : null}
 
