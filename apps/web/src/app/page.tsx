@@ -66,7 +66,7 @@ export default async function HomePage() {
         </div>
       </Section>
 
-      <Section id="skills" title="Skills" action={<TextLink href="/skills">Evidence for each skill</TextLink>} className="border-t border-line">
+      <Section id="skills" title="Skills" className="border-t border-line">
         <dl className="grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
           {groups.map(({ category, usages }) => (
             <div key={category}>
@@ -75,9 +75,7 @@ export default async function HomePage() {
                 <ul className="space-y-1.5 text-[15px] text-ink-2">
                   {usages.map(({ skill, projects }) => (
                     <li key={skill.id} className="flex items-baseline justify-between gap-3">
-                      <Link href={`/skills#${skill.id}`} className="hover:text-ink hover:underline">
-                        {skill.name}
-                      </Link>
+                      <span>{skill.name}</span>
                       <span className="shrink-0 font-mono text-[12px] text-ink-3 tabular">
                         {projects.length} {projects.length === 1 ? 'project' : 'projects'}
                       </span>
