@@ -1,24 +1,19 @@
 import { buildSystemPrompt, providers, type ChatMessage } from '@portfolio/content';
 import { loadWorkerContent, resetContentCache } from './content';
 import type { Env } from './env';
+import type { Admission } from './gate';
 import { GITHUB_KEY, type GithubCache } from './github';
 import { json, originMatcher } from './http';
 
 export const DEFAULT_CHAT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_DAILY_LIMIT = 250;
-export const IP_WINDOW_MS = 10 * 60 * 1000;
-export const IP_MAX_REQUESTS = 12;
 export const MAX_BODY_BYTES = 16 * 1024;
 export const MAX_MESSAGES = 8;
 export const MAX_USER_CHARS = 600;
-export const MAX_ASSISTANT_CHARS = 1500;
-const DAILY_KV_TTL_SECONDS = 48 * 60 * 60;
-const MAX_TRACKED_IPS = 2000;
-
-const ipWindows = new Map<string, number[]>();
+/** Every Worker location asks the same ChatGate instance, so the limits hold everywhere. */
+const GATE_NAME = 'global';
 
 export function resetChatState(): void {
-  ipWindows.clear();
   resetContentCache();
 }
 
@@ -30,10 +25,6 @@ export function chatModel(env: Env): string {
 export function dailyLimitFor(env: Env): number {
   const parsed = Number.parseInt(env.CHAT_DAILY_LIMIT ?? '', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_DAILY_LIMIT;
-}
-
-export function dailyCounterKey(now = new Date()): string {
-  return `chat:daily:${now.toISOString().slice(0, 10)}`;
 }
 
 async function hashText(value: string): Promise<string> {
@@ -49,30 +40,9 @@ function clientIp(request: Request): string {
   );
 }
 
-/** In-isolate sliding window rate limiter keyed on a SHA-256 hash of the network address (0 KV writes). */
-async function checkIpRateLimit(request: Request, now = Date.now()): Promise<{ ok: true } | { ok: false; retryAfter: number }> {
-  const key = await hashText(clientIp(request));
-  const cutoff = now - IP_WINDOW_MS;
-  const recent = (ipWindows.get(key) ?? []).filter((ts) => ts > cutoff);
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
-  if (recent.length >= IP_MAX_REQUESTS) {
-    const oldest = recent[0] ?? now;
-    const retryAfter = Math.max(1, Math.ceil((oldest + IP_WINDOW_MS - now) / 1000));
-    ipWindows.set(key, recent);
-    return { ok: false, retryAfter };
-  }
-
-  recent.push(now);
-  ipWindows.set(key, recent);
-
-  if (ipWindows.size > MAX_TRACKED_IPS) {
-    for (const [entryKey, timestamps] of ipWindows) {
-      if (!timestamps.some((ts) => ts > cutoff)) ipWindows.delete(entryKey);
-    }
-  }
-  return { ok: true };
-}
-
+/** Asks Cloudflare whether the token is genuine and was issued for the chat rather than another form on the site. */
 async function verifyTurnstile(secret: string, token: string, ip: string): Promise<boolean> {
   const form = new URLSearchParams({ secret, response: token });
   if (ip !== 'unknown') form.set('remoteip', ip);
@@ -82,8 +52,39 @@ async function verifyTurnstile(secret: string, token: string, ip: string): Promi
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) return false;
-  const result = (await response.json().catch(() => null)) as { success?: boolean } | null;
-  return result?.success === true;
+  const result = (await response.json().catch(() => null)) as { success?: boolean; action?: string | null } | null;
+  // Turnstile's test keys return no action, so only a different action fails, as in the contact form's check.
+  return result?.success === true && (result.action ?? 'chat') === 'chat';
+}
+
+/**
+ * Keeps the latest question and every earlier exchange whose reply this Worker wrote. A browser can send any
+ * text as an "assistant" message, so a reply the Worker does not recognise is dropped together with the
+ * question before it. What is left still alternates between question and reply, as chat models expect.
+ *
+ * `replyHashes[i]` is the SHA-256 of `messages[i]` when that message is a reply.
+ */
+export function trustedHistory(
+  messages: ChatMessage[],
+  replyHashes: (string | null)[],
+  knownReplies: ReadonlySet<string>,
+): ChatMessage[] {
+  const kept: ChatMessage[] = [];
+  let i = 0;
+  while (i < messages.length - 2) {
+    const question = messages[i];
+    const reply = messages[i + 1];
+    const hash = replyHashes[i + 1];
+    if (question?.role === 'user' && reply?.role === 'assistant' && hash && knownReplies.has(hash)) {
+      kept.push(question, reply);
+      i += 2;
+    } else {
+      i += 1;
+    }
+  }
+  const latest = messages[messages.length - 1];
+  if (latest) kept.push(latest);
+  return kept;
 }
 
 interface ParsedChatRequest {
@@ -115,9 +116,9 @@ function validatePayload(body: unknown): { ok: true; value: ParsedChatRequest } 
     }
     const clean = content.trim();
     if (!clean) return { ok: false, error: 'Messages cannot be empty.' };
-    const maxLen = role === 'user' ? MAX_USER_CHARS : MAX_ASSISTANT_CHARS;
-    if (clean.length > maxLen) {
-      return { ok: false, error: `Message is too long (maximum ${maxLen} characters).` };
+    // Replies need no length limit of their own: only replies this Worker wrote are kept, and the body size is capped.
+    if (role === 'user' && clean.length > MAX_USER_CHARS) {
+      return { ok: false, error: `Message is too long (maximum ${MAX_USER_CHARS} characters).` };
     }
     messages.push({ role, content: clean });
   }
@@ -154,48 +155,62 @@ export function extractSseDelta(payload: string): string | null {
   }
 }
 
-/** Normalises any Workers AI text stream into compact `data: {"delta":"..."}` SSE events. */
-export function normalizeSseStream(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+/**
+ * Normalises any Workers AI text stream into compact `data: {"delta":"..."}` SSE events. When the model has
+ * finished, `onComplete` receives the whole reply before the final `[DONE]` event. It must not throw.
+ */
+export function normalizeSseStream(
+  source: ReadableStream<Uint8Array>,
+  onComplete?: (reply: string) => Promise<void> | void,
+): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let buffer = '';
-  let doneSent = false;
+  let reply = '';
+  let finished = false;
 
-  const emitLine = (line: string, controller: TransformStreamDefaultController<Uint8Array>) => {
+  const finish = async (controller: TransformStreamDefaultController<Uint8Array>) => {
+    if (finished) return;
+    finished = true;
+    await onComplete?.(reply);
+    controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+  };
+
+  /** Sends one event on and reports whether it was the model's own `[DONE]`. */
+  const emitLine = (line: string, controller: TransformStreamDefaultController<Uint8Array>): boolean => {
+    // Anything after [DONE] is ignored, so `reply` holds exactly the text the browser keeps.
+    if (finished) return false;
     const trimmed = line.trim();
-    if (!trimmed.startsWith('data:')) return;
+    if (!trimmed.startsWith('data:')) return false;
     const payload = trimmed.slice(5).trim();
-    if (!payload) return;
-    if (payload === '[DONE]') {
-      if (!doneSent) {
-        doneSent = true;
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-      }
-      return;
-    }
+    if (!payload) return false;
+    if (payload === '[DONE]') return true;
     const delta = extractSseDelta(payload);
     if (delta) {
+      reply += delta;
       controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
     }
+    return false;
   };
 
   return source.pipeThrough(
     new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
+      async transform(chunk, controller) {
         buffer += decoder.decode(chunk, { stream: true });
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() ?? '';
-        for (const line of lines) emitLine(line, controller);
+        for (const line of lines) {
+          if (emitLine(line, controller)) await finish(controller);
+        }
       },
-      flush(controller) {
+      async flush(controller) {
         buffer += decoder.decode();
         if (buffer) {
-          for (const line of buffer.split(/\r?\n/)) emitLine(line, controller);
+          for (const line of buffer.split(/\r?\n/)) {
+            if (emitLine(line, controller)) await finish(controller);
+          }
         }
-        if (!doneSent) {
-          doneSent = true;
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-        }
+        await finish(controller);
       },
     }),
   );
@@ -264,19 +279,31 @@ export async function handleChat(request: Request, env: Env, cors: Record<string
     }
   }
 
-  const ipCheck = await checkIpRateLimit(request);
-  if (!ipCheck.ok) {
-    return json(
-      { error: 'Too many messages in a short time. Please wait a few minutes and try again.', code: 'rate_limited' },
-      429,
-      { ...cors, 'Retry-After': String(ipCheck.retryAfter) },
-    );
+  const { messages, currentPath } = validated.value;
+  const replyHashes = await Promise.all(messages.map((m) => (m.role === 'assistant' ? hashText(m.content) : null)));
+  const gate = env.CHAT_GATE.getByName(GATE_NAME);
+
+  let admission: Admission;
+  try {
+    admission = await gate.admit({
+      ipHash: await hashText(clientIp(request)),
+      replyHashes: [...new Set(replyHashes.filter((hash): hash is string => hash !== null))],
+      dailyLimit: dailyLimitFor(env),
+    });
+  } catch (error) {
+    // Without the gate there is no way to enforce the limits, so the browser answers from site data instead.
+    console.warn(JSON.stringify({ job: 'chat', status: 503, ms: Date.now() - started, error: errorText(error) }));
+    return json({ error: 'The AI assistant is unavailable right now.', code: 'limits_unavailable' }, 503, cors);
   }
 
-  const dailyLimit = dailyLimitFor(env);
-  const dailyKey = dailyCounterKey();
-  const currentDailyCount = Number.parseInt((await env.CACHE.get(dailyKey)) ?? '0', 10) || 0;
-  if (currentDailyCount >= dailyLimit) {
+  if (!admission.ok) {
+    if (admission.code === 'rate_limited') {
+      return json(
+        { error: 'Too many messages in a short time. Please wait a few minutes and try again.', code: 'rate_limited' },
+        429,
+        { ...cors, 'Retry-After': String(admission.retryAfter) },
+      );
+    }
     return json(
       { error: 'The daily free AI chat limit has been reached. It resets at midnight UTC.', code: 'daily_limit' },
       429,
@@ -284,18 +311,25 @@ export async function handleChat(request: Request, env: Env, cors: Record<string
     );
   }
 
+  const history = trustedHistory(messages, replyHashes, new Set(admission.knownReplies));
+
   const [{ content, source: contentSource }, github] = await Promise.all([
     loadWorkerContent(env),
     env.CACHE.get<GithubCache>(GITHUB_KEY, { type: 'json', cacheTtl: 300 }).catch(() => null),
   ]);
 
-  const systemPrompt = buildSystemPrompt({
-    content,
-    providers,
-    github: github?.repos,
-    messages: validated.value.messages,
-    currentPath: validated.value.currentPath,
-  });
+  const systemPrompt = buildSystemPrompt({ content, providers, github: github?.repos, messages: history, currentPath });
+
+  /** Lets the browser send this reply back as history. A failure only means the reply is left out next time. */
+  const rememberReply = async (text: string) => {
+    const reply = text.trim();
+    if (!reply) return;
+    try {
+      await gate.remember(await hashText(reply));
+    } catch (error) {
+      console.warn(JSON.stringify({ job: 'chat', step: 'remember', error: errorText(error) }));
+    }
+  };
 
   const model = chatModel(env);
   try {
@@ -304,17 +338,13 @@ export async function handleChat(request: Request, env: Env, cors: Record<string
     const aiResult = await (
       env.AI.run as (model: string, input: Record<string, unknown>) => Promise<unknown>
     )(model, {
-      messages: [{ role: 'system', content: systemPrompt }, ...validated.value.messages],
+      messages: [{ role: 'system', content: systemPrompt }, ...history],
       max_completion_tokens: 600,
       max_tokens: 600,
       temperature: 0.2,
       stream: true,
       chat_template_kwargs: { enable_thinking: false },
     });
-
-    await env.CACHE.put(dailyKey, String(currentDailyCount + 1), { expirationTtl: DAILY_KV_TTL_SECONDS }).catch(
-      () => undefined,
-    );
 
     const sseHeaders: Record<string, string> = {
       ...cors,
@@ -324,19 +354,34 @@ export async function handleChat(request: Request, env: Env, cors: Record<string
       'X-Chat-Model': model,
     };
 
-    console.log(JSON.stringify({ job: 'chat', model, status: 200, ms: Date.now() - started, contentSource }));
+    console.log(
+      JSON.stringify({
+        job: 'chat',
+        model,
+        status: 200,
+        ms: Date.now() - started,
+        contentSource,
+        droppedMessages: messages.length - history.length,
+      }),
+    );
 
     if (aiResult instanceof ReadableStream) {
-      return new Response(normalizeSseStream(aiResult as ReadableStream<Uint8Array>), { status: 200, headers: sseHeaders });
+      return new Response(normalizeSseStream(aiResult as ReadableStream<Uint8Array>, rememberReply), {
+        status: 200,
+        headers: sseHeaders,
+      });
     }
 
     const fallbackText = extractSseDelta(JSON.stringify(aiResult));
     if (!fallbackText) {
       return json({ error: 'The AI model returned an empty reply. Please try again.', code: 'empty_response' }, 502, cors);
     }
+    await rememberReply(fallbackText);
     const singleEvent = `data: ${JSON.stringify({ delta: fallbackText })}\n\ndata: [DONE]\n\n`;
     return new Response(singleEvent, { status: 200, headers: sseHeaders });
   } catch (error) {
+    // Workers AI did not take this chat, so it does not count against the daily limit.
+    await gate.refund(admission.day).catch(() => undefined);
     const quota = isQuotaError(error);
     const status = quota ? 429 : 502;
     console.warn(
@@ -346,7 +391,7 @@ export async function handleChat(request: Request, env: Env, cors: Record<string
         status,
         ms: Date.now() - started,
         contentSource,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       }),
     );
     if (quota) {

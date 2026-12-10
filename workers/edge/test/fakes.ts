@@ -1,4 +1,63 @@
+import { DatabaseSync } from 'node:sqlite';
 import type { Env } from '../src/env';
+import { ChatGate, type AdmitRequest } from '../src/gate';
+
+/** A Durable Object's SQL storage, backed by Node's built-in SQLite, which runs the same SQL. */
+function sqliteState(): { state: DurableObjectState; query: (sql: string, ...bindings: (string | number)[]) => unknown[] } {
+  const db = new DatabaseSync(':memory:');
+  const query = (sql: string, ...bindings: (string | number)[]) => db.prepare(sql).all(...bindings);
+  const exec = (sql: string, ...bindings: (string | number)[]) => {
+    let rows: unknown[] = [];
+    if (sql.split(';').filter((statement) => statement.trim()).length > 1) db.exec(sql);
+    else rows = query(sql, ...bindings);
+    return {
+      toArray: () => rows,
+      one: () => {
+        if (rows.length !== 1) throw new Error(`Expected exactly one row, got ${rows.length}`);
+        return rows[0];
+      },
+    };
+  };
+  return { state: { storage: { sql: { exec } } } as unknown as DurableObjectState, query };
+}
+
+/**
+ * The CHAT_GATE binding: one ChatGate behind async calls that copy their arguments and results,
+ * like the calls a Worker makes to a Durable Object.
+ */
+export class FakeChatGateNamespace {
+  private readonly storage = sqliteState();
+  private gate = new ChatGate(this.storage.state, {} as Env);
+  calls: string[] = [];
+  unavailable = false;
+
+  /** Starts a fresh instance on the same storage, as happens when the object leaves memory. */
+  restart(): void {
+    this.gate = new ChatGate(this.storage.state, {} as Env);
+  }
+
+  storedAddressHashes(): string[] {
+    return (this.storage.query('SELECT ip FROM ip_hits ORDER BY at') as { ip: string }[]).map((row) => row.ip);
+  }
+
+  usedOn(day: string): number {
+    const row = this.storage.query('SELECT used FROM daily_use WHERE day = ?', day)[0] as { used: number } | undefined;
+    return row?.used ?? 0;
+  }
+
+  getByName(_name: string) {
+    const call = async <T>(method: string, run: () => T): Promise<T> => {
+      this.calls.push(method);
+      if (this.unavailable) throw new Error('Durable Object is unavailable');
+      return structuredClone(run());
+    };
+    return {
+      admit: (request: AdmitRequest) => call('admit', () => this.gate.admit(structuredClone(request))),
+      refund: (day: string) => call('refund', () => this.gate.refund(day)),
+      remember: (replyHash: string) => call('remember', () => this.gate.remember(replyHash)),
+    };
+  }
+}
 
 /** In-memory stand-ins for the KV and R2 bindings, enough for the Worker's own calls. */
 export class FakeKV {
@@ -91,14 +150,16 @@ export function makeEnv(overrides: Partial<Record<keyof Env, unknown>> = {}) {
   const kv = new FakeKV();
   const media = fakeR2({ 'kindred/discover.webp': { body: 'RIFF....WEBP', contentType: 'image/webp', etag: 'abc123' } });
   const ai = new FakeAI();
+  const gate = new FakeChatGateNamespace();
   const env = {
     AI: ai,
     CACHE: kv,
     MEDIA: media,
+    CHAT_GATE: gate,
     ALLOWED_ORIGINS: 'https://example.com, https://portfolio-*.vercel.app/',
     ...overrides,
   } as unknown as Env;
-  return { env, kv, media, ai };
+  return { env, kv, media, ai, gate };
 }
 
 /** A GitHub API answer for one repository and its newest commit. */

@@ -37,7 +37,7 @@ export const providers: ProviderProfile[] = [
     id: 'cloudflare',
     name: 'Cloudflare',
     role: 'Edge API, AI chat, GitHub data cache and media',
-    services: ['Workers', 'Workers AI', 'Cron Triggers', 'KV', 'R2', 'Turnstile'],
+    services: ['Workers', 'Workers AI', 'Cron Triggers', 'KV', 'Durable Objects', 'R2', 'Turnstile'],
     strengths: [
       'Code runs in more than 330 cities with no cold start, because Workers use lightweight isolates instead of containers.',
       'Workers AI runs open models at the edge through a binding, with 10,000 free neurons a day and zero data retention.',
@@ -50,12 +50,14 @@ export const providers: ProviderProfile[] = [
       'KV is eventually consistent, so a change can take about a minute to reach every location, and the free plan allows 1,000 writes a day.',
       'Large native libraries such as PyTorch cannot run in a Worker.',
     ],
-    atTheLimit: 'Nothing is billed. Requests over the daily Worker or Workers AI limit fail with an error until the count resets at midnight UTC.',
+    atTheLimit:
+      'Nothing is billed. Requests over a daily Worker, Workers AI or Durable Objects limit fail with an error until the count resets at midnight UTC.',
     limits: [
       { resource: 'Worker requests', allowance: '100,000 a day', expectedUse: 'About 400 a day' },
       { resource: 'Workers AI', allowance: '10,000 neurons a day', expectedUse: 'Under 2,000 a day' },
       { resource: 'CPU time', allowance: '10 ms per request', expectedUse: 'Under 5 ms' },
-      { resource: 'KV writes', allowance: '1,000 a day', expectedUse: 'Under 100 a day' },
+      { resource: 'KV writes', allowance: '1,000 a day', expectedUse: 'Four a day' },
+      { resource: 'Durable Object requests', allowance: '100,000 a day', expectedUse: 'Two per AI chat' },
       { resource: 'R2 storage', allowance: '10 GB a month', expectedUse: 'Under 5 MB' },
       { resource: 'R2 reads', allowance: '10 million a month', expectedUse: 'About 10,000' },
     ],

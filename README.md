@@ -22,6 +22,7 @@ flowchart LR
     worker[Worker + Cron Trigger]
     ai[Workers AI]
     kv[(KV)]
+    gate[(Durable Object<br/>chat limits)]
     r2[(R2)]
   end
   subgraph AWS
@@ -37,10 +38,12 @@ flowchart LR
   db -- rebuild on change --> pages
   worker --- ai
   worker --- kv
+  worker --- gate
   worker --- r2
   worker -- every 6 hours --> github[(GitHub API)]
   worker -- keep-alive & chat grounding --> db
   lambda -- verify token --> turnstile[(Turnstile)]
+  worker -- verify chat token --> turnstile
   lambda --> ddb
   lambda --> sns
 ```
@@ -50,7 +53,7 @@ flowchart LR
 | --- | --- |
 | `apps/web` | Next.js 16 site for Vercel, with Tailwind CSS 4 |
 | `packages/content` | Typed project, skill, profile and platform content shared by every part |
-| `workers/edge` | Cloudflare Worker with KV, R2 and a Cron Trigger |
+| `workers/edge` | Cloudflare Worker with KV, R2, a Durable Object and a Cron Trigger |
 | `infra/aws` | AWS CDK stack and the Python Lambda function |
 | `supabase` | Database migration, generated seed and database tests |
 | `scripts` | Seed generator |
