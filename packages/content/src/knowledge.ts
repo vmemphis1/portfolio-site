@@ -81,6 +81,15 @@ const PROJECT_ALIASES: Record<string, string[]> = {
   ],
 };
 
+/** Words that send a question to the contact reply. */
+const CONTACT_TERMS = /\b(contact|email|reach|hire|message|get in touch|linkedin|github|social|resume|cv)\b/;
+
+/**
+ * When a project is named, words such as "GitHub", "commit message" or "reach" are about that project,
+ * so only a plain request to get in touch still goes to the contact reply.
+ */
+const DIRECT_CONTACT_TERMS = /\b(contact|hire|get in touch|reach out)\b/;
+
 const STACK_TERMS = [
   'stack', 'architecture', 'platform', 'platforms', 'host', 'hosted', 'hosting', 'deploy', 'deployed',
   'vercel', 'cloudflare', 'supabase', 'aws', 'lambda', 'dynamodb', 'sns', 'cdk', 'turnstile', 'r2', 'kv',
@@ -431,8 +440,17 @@ export function answerLocally(options: PromptOptions): string {
     ].join('\n\n');
   }
 
-  // Contact / hire / email / GitHub
-  if (/\b(contact|email|reach|hire|message|get in touch|linkedin|github|social|resume|cv)\b/.test(q)) {
+  const latestTokens = tokenize(latest);
+  const mentionsSpecificProject = content.projects.some(
+    (p) =>
+      p.slug !== 'multi-cloud-portfolio' &&
+      (q.includes(normalise(p.title)) ||
+        (PROJECT_ALIASES[p.slug] ?? []).some((a) => (a.includes(' ') ? q.includes(a) : latestTokens.includes(a)))),
+  );
+
+  // Contact / hire / email / GitHub. Checked after looking for a named project, so that a question such as
+  // "How many commits does Kindred have on GitHub?" reaches the project's GitHub activity below.
+  if ((mentionsSpecificProject ? DIRECT_CONTACT_TERMS : CONTACT_TERMS).test(q)) {
     const githubLink = profile.links.find((l) => l.label === 'GitHub');
     const extras: string[] = [];
     if (/\b(resume|cv|linkedin|phone|salary)\b/.test(q)) {
@@ -448,12 +466,6 @@ export function answerLocally(options: PromptOptions): string {
   }
 
   const retrieved = retrieveKnowledge(options);
-  const mentionsSpecificProject = content.projects.some(
-    (p) =>
-      p.slug !== 'multi-cloud-portfolio' &&
-      (q.includes(normalise(p.title)) ||
-        (PROJECT_ALIASES[p.slug] ?? []).some((a) => (a.includes(' ') ? q.includes(a) : tokenize(latest).includes(a)))),
-  );
 
   // Who / background / education / location
   if (
@@ -561,14 +573,20 @@ export function answerLocally(options: PromptOptions): string {
           .map((s) => `- **${skillMap.get(s.skillId)?.name ?? s.skillId}:** ${s.evidence}`)
           .join('\n')}`,
       );
-    } else if (/\b(commit|commits|star|stars|github|repo|activity|license)\b/.test(q) && activity) {
-      parts.push(
-        `GitHub repository: [${activity.repo}](${activity.url})` +
-          (activity.commits !== null ? ` (${activity.commits} commits` : '') +
-          (activity.license ? `, ${activity.license} licence` : '') +
-          (activity.commits !== null ? ')' : '') +
-          (activity.latestCommit ? `. Latest recorded commit (${activity.latestCommit.date.slice(0, 10)}): "${activity.latestCommit.message}".` : '.'),
-      );
+    } else if (/\b(commit|commits|star|stars|github|repo|repository|activity|license|licence)\b/.test(q)) {
+      if (activity) {
+        parts.push(
+          `GitHub repository: [${activity.repo}](${activity.url})` +
+            (activity.commits !== null ? ` (${activity.commits} commits` : '') +
+            (activity.license ? `, ${activity.license} licence` : '') +
+            (activity.commits !== null ? ')' : '') +
+            (activity.latestCommit ? `. Latest recorded commit (${activity.latestCommit.date.slice(0, 10)}): "${activity.latestCommit.message}".` : '.'),
+        );
+      } else if (leadProject.repo) {
+        parts.push(`The code is on [GitHub](https://github.com/${leadProject.repo.owner}/${leadProject.repo.name}).`);
+      } else {
+        parts.push(`This site does not list a public repository for ${leadProject.title}.`);
+      }
     } else {
       parts.push(leadProject.summary[0] ?? '');
       if (leadProject.highlights.length > 0) {

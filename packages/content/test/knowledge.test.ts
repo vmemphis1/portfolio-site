@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { answerLocally, buildSystemPrompt, localContent, providers, retrieveKnowledge } from '../src';
+import {
+  answerLocally,
+  buildSystemPrompt,
+  localContent,
+  providers,
+  retrieveKnowledge,
+  type ChatRepoActivity,
+} from '../src';
+
+const activity = (repo: string, commits: number, message: string): ChatRepoActivity => ({
+  repo,
+  url: `https://github.com/${repo}`,
+  stars: 3,
+  forks: 0,
+  openIssues: 0,
+  license: 'MIT',
+  pushedAt: '2026-12-06T22:15:39Z',
+  commits,
+  latestCommit: { sha: 'bd29bf1', message, date: '2026-12-07T08:15:36+10:00' },
+});
+
+const github = {
+  'vmemphis1/kindred': activity('vmemphis1/kindred', 42, 'Polish navigation and interaction animations'),
+  'vmemphis1/carrybot': activity('vmemphis1/carrybot', 17, 'Tighten the slippage model'),
+};
+
+const ask = (question: string) =>
+  answerLocally({ content: localContent, github, messages: [{ role: 'user', content: question }] });
 
 describe('retrieveKnowledge', () => {
   it('matches projects via natural aliases and boosts the current project page', () => {
@@ -93,5 +120,38 @@ describe('answerLocally', () => {
       messages: [{ role: 'user', content: 'What is the capital of Mars?' }],
     });
     expect(offTopic).toContain('couldn’t find information');
+  });
+
+  it('answers GitHub questions about a named project from its activity instead of the contact reply', () => {
+    const commits = ask('How many commits does Kindred have on GitHub?');
+    expect(commits).toContain('42 commits');
+    expect(commits).toContain('https://github.com/vmemphis1/kindred');
+    expect(commits).not.toContain('/contact');
+
+    // "message" used to send this to the contact reply as well.
+    const latest = ask('What was the latest commit message for carrybot?');
+    expect(latest).toContain('Tighten the slippage model');
+    expect(latest).not.toContain('/contact');
+  });
+
+  it('still gives contact details for a plain request to get in touch', () => {
+    expect(ask('How can I contact Vahid about Kindred?')).toContain('[Contact](/contact)');
+    expect(ask('Can I hire Vahid to build something like carrybot?')).toContain('[Contact](/contact)');
+
+    const profileLink = ask('Where can I find Vahid on GitHub?');
+    expect(profileLink).toContain('[Contact](/contact)');
+    expect(profileLink).toContain('https://github.com/');
+  });
+
+  it('links the repository or says there is none when a project has no activity data', () => {
+    const noData = answerLocally({
+      content: localContent,
+      messages: [{ role: 'user', content: 'Is Kindred on GitHub?' }],
+    });
+    expect(noData).toContain('[GitHub](https://github.com/vmemphis1/kindred)');
+
+    expect(ask('Is the life story collection on GitHub?')).toContain(
+      'This site does not list a public repository for Life story collection.',
+    );
   });
 });
