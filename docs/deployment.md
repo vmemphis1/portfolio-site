@@ -79,9 +79,10 @@ printf %s "$TOKEN" | npx wrangler secret put REVALIDATE_SECRET
 printf %s "$TOKEN" | shasum -a 256          # the digest for Vercel
 unset TOKEN
 npx wrangler secret put GITHUB_TOKEN        # optional, a fine-grained read-only token for public repositories
+npx wrangler secret put TURNSTILE_SECRET    # optional, requires Turnstile verification before AI chat requests
 ```
 
-Wrangler creates the KV namespace and R2 bucket on the first deploy. Cloudflare may ask for a payment
+Wrangler creates the KV namespace, R2 bucket and Workers AI binding on deploy. Cloudflare may ask for a payment
 method before it turns R2 on, even though use inside the free allowance costs nothing. If you would rather
 skip R2, leave `NEXT_PUBLIC_MEDIA_URL` empty on Vercel and the screenshots are served by Vercel instead.
 
@@ -92,7 +93,7 @@ There is nothing to upload. The first time a screenshot is requested, the Worker
 The GitHub token matters more than it looks. Without one, GitHub allows 60 requests an hour per IP
 address, and Workers share their outgoing addresses with many other customers.
 
-Check it works by opening `https://portfolio-edge.<your-subdomain>.workers.dev/ping` and `/github`.
+Check it works by opening `https://portfolio-edge.<your-subdomain>.workers.dev/ping`, `/github` and `/chat/status`.
 
 ## 4. AWS
 
@@ -156,7 +157,8 @@ Allowances were checked in December 2026. Expected use assumes about 2,000 visit
 | --- | --- | --- | --- |
 | Vercel Hobby | 100 GB transfer, 1,000,000 edge requests, 1,000,000 function invocations, 4 hours of active CPU a month | Under 2 GB, about 60,000 requests, under 5,000 invocations | Paused, never billed |
 | Cloudflare Workers | 100,000 requests a day, 10 ms CPU per request | About 400 a day, under 5 ms | Requests fail until midnight UTC |
-| Cloudflare KV | 100,000 reads and 1,000 writes a day | 4 writes a day | Requests fail until midnight UTC |
+| Cloudflare Workers AI | 10,000 neurons a day | Under 2,000 a day (~500 chat replies) | Requests fail until midnight UTC; browser uses local fallback |
+| Cloudflare KV | 100,000 reads and 1,000 writes a day | Under 100 writes a day | Requests fail until midnight UTC |
 | Cloudflare R2 | 10 GB storage, 1,000,000 writes and 10,000,000 reads a month, free downloads | Under 5 MB, about 10,000 reads | Never billed on the free allowance |
 | Supabase Free | 500 MB database, 5 GB egress, pause after 7 days idle | Under 1 MB, under 50 MB | Restricted, never billed |
 | AWS Lambda | 1,000,000 requests and 400,000 GB-seconds a month | Under 2,000 requests | Billed |

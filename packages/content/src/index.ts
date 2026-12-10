@@ -5,6 +5,7 @@ import { skillCategories, skills } from './skills';
 import type { Content, Project, Skill, SkillCategory } from './types';
 
 export * from './types';
+export * from './knowledge';
 export { profile, projects, providers, providerById, skillCategories, skills };
 
 /** The bundled content. The site falls back to it whenever Supabase is not configured or not reachable. */

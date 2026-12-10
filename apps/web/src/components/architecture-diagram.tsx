@@ -5,7 +5,7 @@ import type { ProviderId } from '@portfolio/content';
  * request flows listed below the diagram carry the same information.
  */
 const boxes: { id: ProviderId; name: string; x: number; lines: string[] }[] = [
-  { id: 'cloudflare', name: 'Cloudflare', x: 20, lines: ['Worker, Cron Trigger', 'KV, R2, Turnstile'] },
+  { id: 'cloudflare', name: 'Cloudflare', x: 20, lines: ['Worker, Workers AI', 'KV, R2, Turnstile'] },
   { id: 'vercel', name: 'Vercel', x: 290, lines: ['Next.js pages', 'Functions in Sydney'] },
   { id: 'supabase', name: 'Supabase', x: 560, lines: ['Postgres, Data API', 'Row level security'] },
   { id: 'aws', name: 'AWS', x: 830, lines: ['Lambda, DynamoDB', 'SNS, CDK'] },
@@ -47,10 +47,10 @@ export function ArchitectureDiagram() {
     >
       <title id="arch-title">How this site’s platforms connect</title>
       <desc id="arch-desc">
-        The visitor’s browser loads pages from Vercel, screenshots from Cloudflare and sends the contact form to AWS. Vercel
-        reads content from Supabase and GitHub data from Cloudflare, and Supabase asks Vercel to rebuild pages when content
-        changes. Cloudflare refreshes GitHub data and keeps Supabase awake every six hours. AWS checks each message with
-        Turnstile and emails it to the owner.
+        The visitor’s browser loads pages from Vercel, screenshots and AI chat replies from Cloudflare, and sends the
+        contact form to AWS. Vercel reads content from Supabase and GitHub data from Cloudflare, and Supabase asks
+        Vercel to rebuild pages when content changes. Cloudflare refreshes GitHub data and keeps Supabase awake every
+        six hours. AWS checks each message with Turnstile and emails it to the owner.
       </desc>
       <defs>
         <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -70,7 +70,7 @@ export function ArchitectureDiagram() {
         <path d="M385 64 V148" />
         <path d="M925 64 V148" />
       </g>
-      <Label x={123} y={110}>screenshots</Label>
+      <Label x={123} y={110}>screenshots & AI chat</Label>
       <Label x={393} y={110}>pages</Label>
       <Label x={933} y={110}>contact form</Label>
 

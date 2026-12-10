@@ -6,7 +6,7 @@ import { Container } from './ui';
 export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-line">
-      <Container className="flex flex-col gap-4 py-8 text-sm text-ink-2 sm:flex-row sm:items-center sm:justify-between">
+      <Container className="flex flex-col gap-4 pt-8 pb-20 text-sm text-ink-2 sm:flex-row sm:items-center sm:justify-between sm:pb-16">
         <p>
           © {new Date().getFullYear()} {profile.name}
         </p>
