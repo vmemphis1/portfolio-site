@@ -1,10 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker, { runScheduled } from '../src/index';
+import {
+  DEFAULT_CHAT_MODEL,
+  IP_MAX_REQUESTS,
+  dailyCounterKey,
+  normalizeSseStream,
+  resetChatState,
+} from '../src/chat';
 import { GITHUB_KEY, commitCount, refreshGithub, type GithubCache } from '../src/github';
 import { originMatcher } from '../src/http';
 import { MAX_COPY_BYTES, contentTypeFor } from '../src/media';
 import { repoList } from '../src/repos';
-import { githubResponse, makeEnv } from './fakes';
+import { FakeAI, githubResponse, makeEnv, sseStream } from './fakes';
 
 const call = (path: string, init: RequestInit = {}, env = makeEnv().env) =>
   worker.fetch(new Request(`https://edge.example${path}`, init) as never, env);
@@ -256,5 +263,142 @@ describe('contentTypeFor', () => {
   it('maps common extensions', () => {
     expect(contentTypeFor('a/b.WEBP')).toBe('image/webp');
     expect(contentTypeFor('a/b.unknown')).toBe('application/octet-stream');
+  });
+});
+
+describe('/chat and /chat/status', () => {
+  beforeEach(() => {
+    resetChatState();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const postChat = (body: unknown, env = makeEnv().env, headers: Record<string, string> = {}) =>
+    call(
+      '/chat',
+      {
+        method: 'POST',
+        headers: {
+          Origin: 'https://example.com',
+          'Content-Type': 'application/json',
+          'CF-Connecting-IP': '203.0.113.10',
+          ...headers,
+        },
+        body: typeof body === 'string' ? body : JSON.stringify(body),
+      },
+      env,
+    );
+
+  it('reports AI chat readiness on /chat/status', async () => {
+    const { env } = makeEnv();
+    const res = await call('/chat/status', { headers: { Origin: 'https://example.com' } }, env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ready: true,
+      model: DEFAULT_CHAT_MODEL,
+      requiresTurnstile: false,
+      dailyLimit: 250,
+    });
+
+    const withoutAi = makeEnv({ AI: undefined, TURNSTILE_SECRET: 'ts-secret', CHAT_DAILY_LIMIT: '100' }).env;
+    const res2 = await call('/chat/status', {}, withoutAi);
+    expect(await res2.json()).toMatchObject({ ready: false, requiresTurnstile: true, dailyLimit: 100 });
+  });
+
+  it('rejects non-POST methods on /chat and disallowed origins', async () => {
+    expect((await call('/chat')).status).toBe(405);
+    const forbidden = await postChat({ messages: [{ role: 'user', content: 'Hi' }] }, makeEnv().env, {
+      Origin: 'https://evil.test',
+    });
+    expect(forbidden.status).toBe(403);
+  });
+
+  it('streams normalized deltas, strips reasoning, and passes enable_thinking: false', async () => {
+    const { env, ai, kv } = makeEnv();
+    const response = await postChat(
+      { messages: [{ role: 'user', content: 'Where is Vahid based?' }], currentPath: '/projects/kindred' },
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toContain('text/event-stream');
+    const text = await response.text();
+    expect(text).toContain('data: {"delta":"Vahid is based in "}');
+    expect(text).toContain('data: {"delta":"Brisbane."}');
+    expect(text).not.toContain('internal thought');
+    expect(text).toContain('data: [DONE]');
+
+    expect(ai.calls).toHaveLength(1);
+    expect(ai.calls[0]?.model).toBe(DEFAULT_CHAT_MODEL);
+    expect(ai.calls[0]?.input.chat_template_kwargs).toEqual({ enable_thinking: false });
+    const sentMessages = ai.calls[0]?.input.messages as { role: string; content: string }[];
+    expect(sentMessages[0]?.role).toBe('system');
+    expect(sentMessages[0]?.content).toContain('Vahid Teunisse');
+    expect(sentMessages[0]?.content).toContain('/projects/kindred');
+    expect(kv.store.get(dailyCounterKey())).toBe('1');
+  });
+
+  it('normalizes legacy Workers AI response chunks split across stream boundaries', async () => {
+    const raw = sseStream(['data: {"respo', 'nse":"Hello "}\n\ndata: {"response":"world"}\n\n']);
+    const normalized = await new Response(normalizeSseStream(raw)).text();
+    expect(normalized).toBe('data: {"delta":"Hello "}\n\ndata: {"delta":"world"}\n\ndata: [DONE]\n\n');
+  });
+
+  it('validates payloads and enforces the daily KV cap before calling AI', async () => {
+    const { env, ai, kv } = makeEnv({ CHAT_DAILY_LIMIT: '2' });
+    expect((await postChat('not-json', env)).status).toBe(400);
+    expect((await postChat({ messages: [] }, env)).status).toBe(400);
+    expect((await postChat({ messages: [{ role: 'assistant', content: 'hi' }] }, env)).status).toBe(400);
+    expect((await postChat({ messages: [{ role: 'user', content: 'a'.repeat(700) }] }, env)).status).toBe(400);
+    expect(ai.calls).toHaveLength(0);
+
+    kv.store.set(dailyCounterKey(), '2');
+    const capped = await postChat({ messages: [{ role: 'user', content: 'Hi' }] }, env);
+    expect(capped.status).toBe(429);
+    expect(await capped.json()).toMatchObject({ code: 'daily_limit' });
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it('rate limits bursts per IP without touching KV', async () => {
+    const { env, kv } = makeEnv({ CHAT_DAILY_LIMIT: '100' });
+    for (let i = 0; i < IP_MAX_REQUESTS; i += 1) {
+      const res = await postChat({ messages: [{ role: 'user', content: `Q ${i}` }] }, env);
+      expect(res.status).toBe(200);
+    }
+    const writesBefore = kv.writes;
+    const limited = await postChat({ messages: [{ role: 'user', content: 'One more' }] }, env);
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('Retry-After')).toBeTruthy();
+    expect(kv.writes).toBe(writesBefore);
+  });
+
+  it('enforces Turnstile only when TURNSTILE_SECRET is set', async () => {
+    const fetchStub = vi.fn(async () => Response.json({ success: true }));
+    vi.stubGlobal('fetch', fetchStub);
+    const { env } = makeEnv({ TURNSTILE_SECRET: 'ts-secret' });
+
+    const missing = await postChat({ messages: [{ role: 'user', content: 'Hi' }] }, env);
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toMatchObject({ code: 'turnstile_required' });
+
+    const allowed = await postChat({ messages: [{ role: 'user', content: 'Hi' }], turnstileToken: 'tok-ok' }, env);
+    expect(allowed.status).toBe(200);
+    expect(fetchStub).toHaveBeenCalledWith(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('maps Workers AI neuron exhaustion errors to 429 daily_limit', async () => {
+    const ai = new FakeAI(() => {
+      throw new Error('Daily free neuron quota limit exceeded');
+    });
+    const { env } = makeEnv({ AI: ai });
+    const res = await postChat({ messages: [{ role: 'user', content: 'Hi' }] }, env);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ code: 'daily_limit' });
   });
 });

@@ -1,3 +1,4 @@
+import { chatStatus, handleChat } from './chat';
 import type { Env } from './env';
 import { GITHUB_KEY, refreshGithub, type GithubCache } from './github';
 import { corsHeaders, json } from './http';
@@ -41,6 +42,8 @@ const endpoints = {
   '/ping': 'Answers at once with the Cloudflare location that served the request. Used by the latency test.',
   '/github': 'Repository activity for every project, refreshed from GitHub every six hours.',
   '/media/<path>': 'Project screenshots stored in R2.',
+  '/chat': 'Streaming portfolio Q&A assistant backed by Cloudflare Workers AI (POST).',
+  '/chat/status': 'Reports whether Workers AI chat is enabled and which model it runs.',
 };
 
 export default {
@@ -51,11 +54,28 @@ export default {
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: { ...cors, 'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS', 'Access-Control-Max-Age': '86400' },
+        headers: {
+          ...cors,
+          'Access-Control-Allow-Methods': 'GET, HEAD, POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Max-Age': '86400',
+        },
       });
     }
+
+    if (url.pathname === '/chat') {
+      if (request.method !== 'POST') {
+        return json({ error: 'Method not allowed' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
+      }
+      return handleChat(request, env, cors);
+    }
+
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return json({ error: 'Method not allowed' }, 405, { ...cors, Allow: 'GET, HEAD, OPTIONS' });
+    }
+
+    if (url.pathname === '/chat/status') {
+      return chatStatus(env, cors);
     }
 
     if (url.pathname === '/ping') {

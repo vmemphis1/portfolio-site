@@ -2,11 +2,14 @@ import type { Metadata, Viewport } from 'next';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import type { ReactNode } from 'react';
-import { profile } from '@portfolio/content';
+import { profile, type ChatKnowledge } from '@portfolio/content';
+import { PortfolioChat } from '@/components/portfolio-chat';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { themeScript } from '@/components/theme-toggle';
 import { config } from '@/lib/config';
+import { getContent } from '@/lib/content';
+import { getGithubActivity } from '@/lib/github';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -25,7 +28,17 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const [{ content }, github] = await Promise.all([getContent(), getGithubActivity()]);
+  // Strip media metadata from the chat payload to keep serialized layout props lean.
+  const chatKnowledge: ChatKnowledge = {
+    content: {
+      ...content,
+      projects: content.projects.map((project) => ({ ...project, media: [] })),
+    },
+    github: github.repos,
+  };
+
   return (
     <html lang="en-AU" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
@@ -43,6 +56,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <SiteFooter />
+        <PortfolioChat knowledge={chatKnowledge} />
       </body>
     </html>
   );

@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Vercel | Renders and serves every page | Built for Next.js, with static generation, on-demand rebuilds and preview URLs for every push |
 | Supabase | Stores projects and skills in Postgres | A real relational database with an instant API, row level security and a table editor that works as a CMS |
-| Cloudflare | Edge API, GitHub data cache, screenshots and bot protection | Runs in every Cloudflare location with no cold start, R2 has no download fees, and free limits never bill |
+| Cloudflare | Edge API, AI chat, GitHub data cache, screenshots and bot protection | Runs in every Cloudflare location with no cold start, Workers AI includes 10,000 free neurons a day, R2 has no download fees, and free limits never bill |
 | AWS | Contact form pipeline | Fine-grained permissions, full Python and infrastructure as code, with a budget alert because AWS has no spending cap |
 
 ## How it fits together
@@ -20,6 +20,7 @@ flowchart LR
   end
   subgraph Cloudflare
     worker[Worker + Cron Trigger]
+    ai[Workers AI]
     kv[(KV)]
     r2[(R2)]
   end
@@ -29,15 +30,16 @@ flowchart LR
     sns[SNS email]
   end
   browser -- pages --> pages
-  browser -- screenshots --> worker
+  browser -- screenshots & AI chat --> worker
   browser -- contact form --> lambda
   pages -- content --> db
   pages -- GitHub data --> worker
   db -- rebuild on change --> pages
+  worker --- ai
   worker --- kv
   worker --- r2
   worker -- every 6 hours --> github[(GitHub API)]
-  worker -- keep-alive query --> db
+  worker -- keep-alive & chat grounding --> db
   lambda -- verify token --> turnstile[(Turnstile)]
   lambda --> ddb
   lambda --> sns

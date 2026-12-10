@@ -43,6 +43,11 @@ const flows: { title: string; providers: ProviderId[]; body: string }[] = [
     body: 'Images are stored in R2 and served by the Worker with long cache headers. R2 charges nothing for downloads, however often an image is viewed.',
   },
   {
+    title: 'AI chat',
+    providers: ['cloudflare', 'supabase'],
+    body: 'The floating assistant streams answers from Cloudflare Workers AI (Gemma 4 26B), grounded in live portfolio content from Supabase and cached GitHub stats. It stays inside the hard-capped 10,000-neuron daily free allowance and falls back to local site search when offline or capped.',
+  },
+  {
     title: 'Contact form',
     providers: ['aws', 'cloudflare'],
     body: 'The browser sends the message straight to a Lambda function in Sydney. It checks the Turnstile token with Cloudflare, saves the message in DynamoDB for 90 days and emails it through SNS.',
@@ -62,6 +67,7 @@ const limitOutcome: Record<ProviderId, string> = {
 };
 
 const guardrails = [
+  'The AI chat endpoint checks the request origin, applies a hashed-IP burst limit and enforces a daily KV request cap inside Cloudflare’s hard-capped 10,000 free neurons a day. If the limit is reached, the browser switches to local site search.',
   'The contact function checks the Turnstile token before it writes anything or sends an email, so bots cannot run up usage.',
   'DynamoDB uses one provisioned read unit and one write unit instead of on-demand capacity. Heavy traffic is throttled rather than billed.',
   'Messages expire after 90 days and logs after one week, so storage stays tiny.',
@@ -173,6 +179,16 @@ export default async function StackPage() {
             live={mediaLive}
             value={mediaLive ? 'Cloudflare R2 through the Worker' : 'Files bundled with the site'}
             detail={mediaLive ? 'Copied from the site on first request, then served with no egress fees.' : 'Served by Vercel until the Worker is connected.'}
+          />
+          <SourceRow
+            label="AI chat"
+            live={Boolean(config.edgeUrl)}
+            value={config.edgeUrl ? 'Cloudflare Workers AI' : 'Local site search'}
+            detail={
+              config.edgeUrl
+                ? 'Streams grounded replies from the edge Worker inside the 10,000-neuron daily free cap.'
+                : 'Answers directly in the browser from bundled site data until the Worker is connected.'
+            }
           />
           <SourceRow
             label="Contact form"

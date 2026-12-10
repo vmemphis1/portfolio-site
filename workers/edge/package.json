@@ -3,13 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Cloudflare Worker: edge API for GitHub activity (KV), media (R2) and the latency test.",
+  "description": "Cloudflare Worker: edge API for AI chat (Workers AI), GitHub activity (KV), media (R2) and the latency test.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "upload-media": "node scripts/upload-media.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@portfolio/content": "*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261203.1",

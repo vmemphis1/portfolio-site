@@ -30,16 +30,24 @@ API does not expose, runs with an empty `search_path`, and reads the site URL an
 `pg_net` sends the request after the transaction commits, and any failure is caught, so an edit is never
 blocked by Vercel.
 
-## Edge: one Worker, three jobs
+## Edge: one Worker, four jobs
 
-The Worker answers the latency test, serves screenshots from R2 and serves GitHub activity from KV. A Cron
-Trigger refreshes GitHub data every six hours. Before it does, it reads the list of repositories from
-Supabase. That query is also what stops the free Supabase project from pausing after a week.
+The Worker answers the latency test, serves screenshots from R2, serves GitHub activity from KV and powers the
+floating AI chat assistant through Cloudflare Workers AI (`POST /chat`). A Cron Trigger refreshes GitHub data every
+six hours. Before it does, it reads the list of repositories from Supabase. That query is also what stops the free
+Supabase project from pausing after a week.
 
 - GitHub data is one KV key, written four times a day, far under the 1,000 daily writes. A repository that
   fails keeps its previous entry, and nothing is written if every repository fails.
 - Screenshots are served with week-long browser caching and ETags. R2 has no download fees.
-- The free plan's 10 ms CPU limit is not a problem, because waiting on the network does not count as CPU time.
+- AI chat uses `@cf/google/gemma-4-26b-a4b-it` (with thinking disabled to save output tokens), grounded in
+  live portfolio rows from Supabase (cached in Worker memory for five minutes, zero KV writes) plus the
+  compact project index and cached GitHub activity. Origin validation, a hashed-IP burst limit (zero KV
+  writes), an optional Turnstile check and a daily KV request cap (250/day by default) keep usage inside
+  Cloudflare's hard-capped 10,000 free neurons a day. If the Worker is not configured, unreachable or at its
+  daily cap, the browser falls back to local grounded site search at zero cost.
+- The free plan's 10 ms CPU limit is not a problem, because waiting on the network or model inference does
+  not count as CPU time.
 
 ## Contact form: AWS, chosen for control
 

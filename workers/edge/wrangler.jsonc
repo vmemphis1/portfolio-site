@@ -10,9 +10,11 @@
   // The odd minute keeps the job away from the top of the hour, when most cron jobs run.
   "triggers": { "crons": ["17 */6 * * *"] },
 
-  // Holds the GitHub snapshot. Remove the id to have Wrangler create a new namespace on deploy.
+  // Holds the GitHub snapshot and daily AI chat counter. Remove the id to create a new namespace on deploy.
   "kv_namespaces": [{ "binding": "CACHE", "id": "92268f179b254b21a47cdc40ff09a2ba" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
+  // Cloudflare Workers AI binding. Hard-capped at 10,000 free neurons a day on the Workers Free plan.
+  "ai": { "binding": "AI" },
 
   "vars": {
     // Comma-separated. A * matches one hostname label, for Vercel preview URLs.
@@ -20,13 +22,17 @@
     // The deployed site. The Worker calls its /api/revalidate after a refresh and copies new
     // screenshots from its /media folder into R2. Leave empty to skip both.
     "SITE_URL": "https://portfolio-site-gamma-wheat-23.vercel.app",
-    // Supabase project URL and publishable key, used for the keep-alive query. Both are public
-    // values that the site also sends to browsers. Leave empty to skip.
+    // Supabase project URL and publishable key, used for the keep-alive query and live AI chat
+    // grounding. Both are public values that the site also sends to browsers. Leave empty to skip.
     "SUPABASE_URL": "https://suicvnvdxiwruxadnmrs.supabase.co",
-    "SUPABASE_KEY": "sb_publishable_sjwLntHGWsOdlkzB3gT4Fg_8XCNfpZs"
+    "SUPABASE_KEY": "sb_publishable_sjwLntHGWsOdlkzB3gT4Fg_8XCNfpZs",
+    // Optional overrides for the /chat endpoint:
+    // "CHAT_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    // "CHAT_DAILY_LIMIT": "250"
   }
   // Secrets, set with `npx wrangler secret put <NAME>`:
   //   GITHUB_TOKEN       optional fine-grained token with read-only access to public repositories
   //   REVALIDATE_SECRET  a long random token of the Worker's own. Vercel keeps only its SHA-256
   //                      digest, in REVALIDATE_TOKEN_HASHES, so the token itself is never copied.
+  //   TURNSTILE_SECRET   optional Cloudflare Turnstile secret key to require bot verification on /chat
 }

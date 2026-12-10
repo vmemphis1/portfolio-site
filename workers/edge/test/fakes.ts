@@ -55,16 +55,50 @@ export function fakeR2(objects: Record<string, StoredObject>) {
   };
 }
 
+export class FakeAI {
+  calls: { model: string; input: Record<string, unknown> }[] = [];
+  handler: (model: string, input: Record<string, unknown>) => Promise<unknown> | unknown;
+
+  constructor(handler?: (model: string, input: Record<string, unknown>) => Promise<unknown> | unknown) {
+    this.handler =
+      handler ??
+      (() =>
+        sseStream([
+          'data: {"choices":[{"delta":{"reasoning":"internal thought","content":""}}]}\n\n',
+          'data: {"choices":[{"delta":{"content":"Vahid is based in "}}]}\n\n',
+          'data: {"choices":[{"delta":{"content":"Brisbane."}}]}\n\n',
+          'data: [DONE]\n\n',
+        ]));
+  }
+
+  async run(model: string, input: Record<string, unknown>) {
+    this.calls.push({ model, input });
+    return await this.handler(model, input);
+  }
+}
+
+export function sseStream(chunks: string[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+}
+
 export function makeEnv(overrides: Partial<Record<keyof Env, unknown>> = {}) {
   const kv = new FakeKV();
   const media = fakeR2({ 'kindred/discover.webp': { body: 'RIFF....WEBP', contentType: 'image/webp', etag: 'abc123' } });
+  const ai = new FakeAI();
   const env = {
+    AI: ai,
     CACHE: kv,
     MEDIA: media,
     ALLOWED_ORIGINS: 'https://example.com, https://portfolio-*.vercel.app/',
     ...overrides,
   } as unknown as Env;
-  return { env, kv, media };
+  return { env, kv, media, ai };
 }
 
 /** A GitHub API answer for one repository and its newest commit. */
