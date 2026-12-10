@@ -52,7 +52,8 @@ migration, and `psql` with the connection string runs the seed.
 ### Turnstile
 
 In the Cloudflare dashboard, add a Turnstile widget in **Managed** mode. Add the site's hostname and
-`localhost` as allowed hostnames. Keep the site key for Vercel and the secret key for AWS.
+`localhost` as allowed hostnames. Keep the site key for Vercel. The secret key goes to both AWS and the Worker,
+because the contact form and the AI chat share this widget.
 
 ### Worker, KV and R2
 
@@ -78,13 +79,19 @@ TOKEN=$(openssl rand -hex 32)
 printf %s "$TOKEN" | npx wrangler secret put REVALIDATE_SECRET
 printf %s "$TOKEN" | shasum -a 256          # the digest for Vercel
 unset TOKEN
+npx wrangler secret put TURNSTILE_SECRET    # the Turnstile secret key, so AI chat requests must pass the bot check
 npx wrangler secret put GITHUB_TOKEN        # optional, a fine-grained read-only token for public repositories
-npx wrangler secret put TURNSTILE_SECRET    # optional, requires Turnstile verification before AI chat requests
 ```
 
-Wrangler creates the KV namespace, R2 bucket and Workers AI binding on deploy. Cloudflare may ask for a payment
-method before it turns R2 on, even though use inside the free allowance costs nothing. If you would rather
-skip R2, leave `NEXT_PUBLIC_MEDIA_URL` empty on Vercel and the screenshots are served by Vercel instead.
+Without `TURNSTILE_SECRET` the chat still works, but scripts can call `/chat` directly and only the rate limits
+stand in their way.
+
+Wrangler creates the KV namespace, R2 bucket, Workers AI binding and the `ChatGate` Durable Object on deploy.
+The Durable Object keeps the AI chat limits, so they hold in every Cloudflare location.
+
+Cloudflare may ask for a payment method before it turns R2 on, even though use inside the free allowance
+costs nothing. If you would rather skip R2, leave `NEXT_PUBLIC_MEDIA_URL` empty on Vercel and the screenshots
+are served by Vercel instead.
 
 There is nothing to upload. The first time a screenshot is requested, the Worker copies it from the site's
 `/media` folder into R2 and serves it from there. Only image and video files up to 10 MB are copied.
@@ -94,6 +101,7 @@ The GitHub token matters more than it looks. Without one, GitHub allows 60 reque
 address, and Workers share their outgoing addresses with many other customers.
 
 Check it works by opening `https://portfolio-edge.<your-subdomain>.workers.dev/ping`, `/github` and `/chat/status`.
+Once `TURNSTILE_SECRET` is set, `/chat/status` shows `"requiresTurnstile": true`.
 
 ## 4. AWS
 
@@ -158,7 +166,8 @@ Allowances were checked in December 2026. Expected use assumes about 2,000 visit
 | Vercel Hobby | 100 GB transfer, 1,000,000 edge requests, 1,000,000 function invocations, 4 hours of active CPU a month | Under 2 GB, about 60,000 requests, under 5,000 invocations | Paused, never billed |
 | Cloudflare Workers | 100,000 requests a day, 10 ms CPU per request | About 400 a day, under 5 ms | Requests fail until midnight UTC |
 | Cloudflare Workers AI | 10,000 neurons a day | Under 2,000 a day (~500 chat replies) | Requests fail until midnight UTC; browser uses local fallback |
-| Cloudflare KV | 100,000 reads and 1,000 writes a day | Under 100 writes a day | Requests fail until midnight UTC |
+| Cloudflare KV | 100,000 reads and 1,000 writes a day | Four writes a day | Requests fail until midnight UTC |
+| Cloudflare Durable Objects | 100,000 requests and 13,000 GB-seconds a day, plus 5,000,000 SQLite rows read and 100,000 written | Two requests and about ten rows written per chat, so under 3,000 rows a day at the 250-chat cap | Requests fail until midnight UTC; browser uses local fallback |
 | Cloudflare R2 | 10 GB storage, 1,000,000 writes and 10,000,000 reads a month, free downloads | Under 5 MB, about 10,000 reads | Never billed on the free allowance |
 | Supabase Free | 500 MB database, 5 GB egress, pause after 7 days idle | Under 1 MB, under 50 MB | Restricted, never billed |
 | AWS Lambda | 1,000,000 requests and 400,000 GB-seconds a month | Under 2,000 requests | Billed |
@@ -187,5 +196,7 @@ plan, where the always-free allowances above still apply.
 - **The contact form says it only accepts messages from the portfolio site.** Add the exact origin to
   `allowedOrigins` and deploy the CDK stack again.
 - **The contact form says the security check failed.** Add the site's hostname to the Turnstile widget.
+- **The AI chat says the security check failed.** The Worker's `TURNSTILE_SECRET` must be the secret key of the
+  widget whose site key Vercel uses. Set it again with `npx wrangler secret put TURNSTILE_SECRET`.
 - **The CDK deploy fails on reserved concurrency.** Leave `reservedConcurrency` unset, or ask AWS to raise
   the account's concurrency quota.

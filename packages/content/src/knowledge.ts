@@ -411,7 +411,7 @@ export function buildSystemPrompt(options: PromptOptions): string {
       .join('\n\n')}`,
     [
       '## Site Architecture Summary',
-      'This portfolio runs across four free tiers at A$0/month: Vercel serves static Next.js pages (Sydney functions), Supabase stores projects and skills in Postgres with read-only RLS and pg_net revalidation, Cloudflare runs the edge Worker (Workers AI for this chat on the hard-capped 10,000 Neurons/day free allowance, KV for 6-hourly GitHub cache, R2 for egress-free screenshots, Turnstile for bot checks), and AWS runs the contact form pipeline (Python Lambda function URL in Sydney, provisioned 1-unit DynamoDB with 90-day TTL, SNS email, US$1 budget alert).',
+      'This portfolio runs across four free tiers at A$0/month: Vercel serves static Next.js pages (Sydney functions), Supabase stores projects and skills in Postgres with read-only RLS and pg_net revalidation, Cloudflare runs the edge Worker (Workers AI for this chat on the hard-capped 10,000 Neurons/day free allowance, a SQLite Durable Object for chat limits, KV for 6-hourly GitHub cache, R2 for egress-free screenshots, Turnstile for bot checks), and AWS runs the contact form pipeline (Python Lambda function URL in Sydney, provisioned 1-unit DynamoDB with 90-day TTL, SNS email, US$1 budget alert).',
     ].join('\n'),
   ];
 

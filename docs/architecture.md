@@ -42,10 +42,19 @@ Supabase project from pausing after a week.
 - Screenshots are served with week-long browser caching and ETags. R2 has no download fees.
 - AI chat uses `@cf/google/gemma-4-26b-a4b-it` (with thinking disabled to save output tokens), grounded in
   live portfolio rows from Supabase (cached in Worker memory for five minutes, zero KV writes) plus the
-  compact project index and cached GitHub activity. Origin validation, a hashed-IP burst limit (zero KV
-  writes), an optional Turnstile check and a daily KV request cap (250/day by default) keep usage inside
-  Cloudflare's hard-capped 10,000 free neurons a day. If the Worker is not configured, unreachable or at its
-  daily cap, the browser falls back to local grounded site search at zero cost.
+  compact project index and cached GitHub activity. Origin validation, a Turnstile check, a limit of 12 chats
+  per network address in any ten minutes and a daily cap (250 by default) keep usage inside Cloudflare's
+  hard-capped 10,000 free neurons a day. The Turnstile token must have been issued for the chat, so a token
+  from the contact form is refused.
+- Both limits live in one SQLite-backed Durable Object, `ChatGate`. Every Cloudflare location asks the same
+  instance, and it handles one request at a time, so the limits hold everywhere and two chats arriving
+  together cannot both take the last place. It stores only hashes of network addresses, and clears out any
+  older than ten minutes whenever a chat request arrives.
+- The browser sends earlier replies back as history. `ChatGate` keeps a SHA-256 fingerprint of each reply the
+  Worker streamed for 24 hours, and the Worker drops any reply it does not recognise, together with the
+  question before it. A visitor therefore cannot put words in the assistant's mouth to steer the model.
+- If the Worker is not configured, unreachable, at its daily cap or unable to reach `ChatGate`, the browser
+  falls back to local grounded site search at zero cost.
 - The free plan's 10 ms CPU limit is not a problem, because waiting on the network or model inference does
   not count as CPU time.
 

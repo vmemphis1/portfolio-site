@@ -6,6 +6,8 @@ import { serveMedia } from './media';
 import { repoList } from './repos';
 
 export type { Env };
+// Wrangler looks for Durable Object classes among the main module's exports.
+export { ChatGate } from './gate';
 
 async function revalidateSite(env: Env, tag: string): Promise<string> {
   if (!env.SITE_URL || !env.REVALIDATE_SECRET) return 'skipped';

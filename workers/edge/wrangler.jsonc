@@ -10,11 +10,17 @@
   // The odd minute keeps the job away from the top of the hour, when most cron jobs run.
   "triggers": { "crons": ["17 */6 * * *"] },
 
-  // Holds the GitHub snapshot and daily AI chat counter. Remove the id to create a new namespace on deploy.
+  // Holds the GitHub snapshot. Remove the id to create a new namespace on deploy.
   "kv_namespaces": [{ "binding": "CACHE", "id": "92268f179b254b21a47cdc40ff09a2ba" }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
   // Cloudflare Workers AI binding. Hard-capped at 10,000 free neurons a day on the Workers Free plan.
   "ai": { "binding": "AI" },
+
+  // One ChatGate instance enforces the AI chat limits for every location and recognises the Worker's own
+  // replies. It uses SQLite storage, the only Durable Object storage on the Workers Free plan.
+  "durable_objects": { "bindings": [{ "name": "CHAT_GATE", "class_name": "ChatGate" }] },
+  // Deploying creates the class. Add a new tag for any later rename or removal, and never edit this one.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatGate"] }],
 
   "vars": {
     // Comma-separated. A * matches one hostname label, for Vercel preview URLs.
@@ -34,5 +40,6 @@
   //   GITHUB_TOKEN       optional fine-grained token with read-only access to public repositories
   //   REVALIDATE_SECRET  a long random token of the Worker's own. Vercel keeps only its SHA-256
   //                      digest, in REVALIDATE_TOKEN_HASHES, so the token itself is never copied.
-  //   TURNSTILE_SECRET   optional Cloudflare Turnstile secret key to require bot verification on /chat
+  //   TURNSTILE_SECRET   Cloudflare Turnstile secret key. Recommended: /chat skips the bot check
+  //                      without it. Use the contact form widget's secret, as the chat shares that widget.
 }
