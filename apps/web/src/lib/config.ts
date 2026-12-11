@@ -12,7 +12,6 @@ export const config = {
   siteUrl: trimSlash(process.env.NEXT_PUBLIC_SITE_URL) ?? 'http://localhost:3000',
   supabaseUrl: trimSlash(process.env.NEXT_PUBLIC_SUPABASE_URL),
   supabaseKey: process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim() || null,
-  supabaseRegion: process.env.NEXT_PUBLIC_SUPABASE_REGION?.trim() || 'ap-southeast-2',
   edgeUrl: trimSlash(process.env.NEXT_PUBLIC_EDGE_URL),
   mediaUrl: trimSlash(process.env.NEXT_PUBLIC_MEDIA_URL) ?? '/media',
   contactUrl: trimSlash(process.env.NEXT_PUBLIC_CONTACT_URL),

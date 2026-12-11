@@ -37,6 +37,6 @@ export async function GET() {
       '',
     );
   }
-  lines.push('## Links', '', ...profile.links.map((l) => `- ${l.label}: ${l.href}`), `- Contact: ${config.siteUrl}/contact`, `- How this site runs: ${config.siteUrl}/stack`, '');
+  lines.push('## Links', '', ...profile.links.map((l) => `- ${l.label}: ${l.href}`), `- Contact: ${config.siteUrl}/contact`, '');
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 }

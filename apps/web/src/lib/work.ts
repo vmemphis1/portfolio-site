@@ -5,7 +5,6 @@ export const toWorkItem = (project: Project): WorkItem => ({
   slug: project.slug,
   title: project.title,
   tagline: project.tagline,
-  year: project.year,
 });
 
 /** Splits "Lead sentence. The rest." so the lead can be set in bold. */

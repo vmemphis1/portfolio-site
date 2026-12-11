@@ -144,7 +144,6 @@ Add these environment variables in the Vercel project, then redeploy. Values tha
 | `NEXT_PUBLIC_SITE_URL` | The site URL |
 | `NEXT_PUBLIC_SUPABASE_URL` | The Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_KEY` | The Supabase publishable key |
-| `NEXT_PUBLIC_SUPABASE_REGION` | `ap-southeast-2` |
 | `NEXT_PUBLIC_EDGE_URL` | The Worker URL, for example `https://portfolio-edge.<subdomain>.workers.dev` |
 | `NEXT_PUBLIC_MEDIA_URL` | The Worker URL followed by `/media` |
 | `NEXT_PUBLIC_CONTACT_URL` | `ContactUrl` from the AWS deploy, without the trailing slash |
@@ -153,8 +152,7 @@ Add these environment variables in the Vercel project, then redeploy. Values tha
 
 ## 6. Check it
 
-- The **Stack** page shows **Live** for content, GitHub activity, screenshots and the contact form.
-- The live response test shows a time for all four platforms.
+- Project pages show screenshots served by the Worker and recent GitHub activity.
 - Editing a project title in the Supabase table editor changes the site within a few seconds.
 - A test message from the **Contact** page arrives by email.
 
@@ -190,7 +188,7 @@ plan, where the always-free allowances above still apply.
 
 ## Troubleshooting
 
-- **The Stack page says Fallback for content.** Supabase is paused, unreachable or not configured. Restore
+- **Edits in Supabase never reach the site.** Supabase is paused, unreachable or not configured. Restore
   the project from the Supabase dashboard. Visitors keep seeing the bundled content meanwhile.
 - **GitHub activity never updates.** Run `npx wrangler tail` in `workers/edge` and wait for the next cron
   run at 17 minutes past every sixth hour UTC. A missing or expired `GITHUB_TOKEN` is the usual cause.
