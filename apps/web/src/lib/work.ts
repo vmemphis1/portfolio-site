@@ -1,17 +1,12 @@
 import type { Project } from '@portfolio/content';
 import type { WorkItem } from '@/components/work-list';
-import { mediaUrl } from './media';
 
-export const toWorkItem = (project: Project): WorkItem => {
-  const image = project.media[0];
-  return {
-    slug: project.slug,
-    title: project.title,
-    tagline: project.tagline,
-    year: project.year,
-    image: image ? { src: mediaUrl(image.src), alt: image.alt } : null,
-  };
-};
+export const toWorkItem = (project: Project): WorkItem => ({
+  slug: project.slug,
+  title: project.title,
+  tagline: project.tagline,
+  year: project.year,
+});
 
 /** Splits "Lead sentence. The rest." so the lead can be set in bold. */
 export function splitLead(text: string): [string, string] {
