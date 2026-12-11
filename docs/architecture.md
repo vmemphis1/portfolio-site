@@ -32,7 +32,7 @@ blocked by Vercel.
 
 ## Edge: one Worker, four jobs
 
-The Worker answers the latency test, serves screenshots from R2, serves GitHub activity from KV and powers the
+The Worker serves screenshots from R2, serves GitHub activity from KV and powers the
 floating AI chat assistant through Cloudflare Workers AI (`POST /chat`). A Cron Trigger refreshes GitHub data every
 six hours. Before it does, it reads the list of repositories from Supabase. That query is also what stops the free
 Supabase project from pausing after a week.
@@ -92,17 +92,6 @@ Every choice favours a fixed cost of zero over convenience:
 The function's role can write to one table, publish to one topic and read one parameter. Logs record the
 outcome of each request but never the sender's name, email address or message. The rate limit stores a
 hash of the network address, never the address itself.
-
-## The live response test
-
-The Stack page times requests from the visitor's browser to each platform: a Vercel Function, the Worker,
-a Postgres function through the Supabase Data API, and the Lambda function URL. The first request to each
-pays for DNS, the TLS handshake and any cold start, so it is reported on its own. The chart shows the
-median of the next five. Vercel and AWS report whether the first request started a new instance.
-
-The numbers are honest rather than flattering. Cloudflare usually wins because it answers from the nearest
-city, while the other three answer from Sydney, and Lambda's first request is often slow because of its cold
-start. Those are exactly the differences the page exists to show.
 
 ## What would change with real traffic
 

@@ -42,9 +42,6 @@ export function starterPromptsFor(pathname: string, knowledge: ChatKnowledge): s
   if (project) {
     return [`What did ${project.title} find?`, `What was ${project.title} built with?`, 'What else has Vahid built?'];
   }
-  if (pathname === '/stack') {
-    return ['How does this site stay at A$0 a month?', 'Why AWS for the contact form?', 'What happens when a free tier runs out?'];
-  }
   return ['What did the volatility study find?', 'Which projects use Python?', 'How does this site run for A$0?'];
 }
 

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { profile } from '@portfolio/content';
 import { Container } from './ui';
 
@@ -11,10 +10,7 @@ export function SiteFooter() {
           © {new Date().getFullYear()} {profile.name}
         </p>
         <p className="sm:text-right">
-          Built with Next.js, Cloudflare and AWS ·{' '}
-          <Link href="/stack" className="link-under transition-colors hover:text-ink">
-            Colophon
-          </Link>
+          Built with Next.js, Cloudflare and AWS
         </p>
         </div>
       </Container>

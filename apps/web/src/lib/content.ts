@@ -15,7 +15,7 @@ import {
 } from '@portfolio/content';
 import { config, REVALIDATE_SECONDS } from './config';
 
-/** Where the content on a page came from, shown on the Stack page. */
+/** Where the content on a page came from. */
 export interface ContentSource {
   kind: 'supabase' | 'bundled';
   generatedAt: string;

@@ -404,7 +404,7 @@ export const projects: Project[] = [
     tagline: 'A multi-cloud portfolio spread across four platforms.',
     summary: [
       'Vercel renders and serves the pages. Supabase stores the project write-ups in Postgres and tells Vercel to rebuild a page when a row changes. A Cloudflare Worker caches GitHub activity at the edge and serves screenshots from R2, and an AWS Lambda function handles the contact form.',
-      'The Stack page explains each choice, lists the free allowances and the expected use of each, and measures every platform from the visitor’s own browser.',
+      'Each workload sits on the platform whose strengths fit it, and every free allowance was checked against the expected use before anything was deployed.',
     ],
     category: 'Cloud architecture',
     status: 'live',
@@ -449,13 +449,13 @@ export const projects: Project[] = [
       {
         src: 'multi-cloud-portfolio/architecture.webp',
         caption: 'How the four platforms connect.',
-        alt: 'Architecture diagram from the Stack page. The visitor’s browser loads pages from Vercel, screenshots from Cloudflare and sends the contact form to AWS, while Vercel reads content from Supabase.',
+        alt: 'Architecture diagram of the site. The visitor’s browser loads pages from Vercel, screenshots from Cloudflare and sends the contact form to AWS, while Vercel reads content from Supabase.',
         width: 1600,
         height: 900,
       },
       {
         src: 'multi-cloud-portfolio/platforms.webp',
-        alt: 'The Cloudflare card from the Stack page, listing its strengths, weaknesses, the services used and what happens at the free limit.',
+        alt: 'A card describing Cloudflare’s role in the site, listing its strengths, weaknesses, the services used and what happens at the free limit.',
         width: 1600,
         height: 908,
       },
