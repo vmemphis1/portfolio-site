@@ -5,6 +5,7 @@ import { DEFAULT_CHAT_MODEL, normalizeSseStream, resetChatState, trustedHistory 
 import { IP_MAX_REQUESTS } from '../src/gate';
 import { GITHUB_KEY, commitCount, refreshGithub, type GithubCache } from '../src/github';
 import { originMatcher } from '../src/http';
+import { PASS_TTL_SECONDS, issuePass, verifyPass } from '../src/pass';
 import { MAX_COPY_BYTES, contentTypeFor } from '../src/media';
 import { repoList } from '../src/repos';
 import { FakeAI, githubResponse, makeEnv, sseStream } from './fakes';
@@ -331,13 +332,13 @@ describe('/chat and /chat/status', () => {
     expect(await res.json()).toEqual({
       ready: true,
       model: DEFAULT_CHAT_MODEL,
-      requiresTurnstile: false,
+      requiresPass: false,
       dailyLimit: 250,
     });
 
     const withoutAi = makeEnv({ AI: undefined, TURNSTILE_SECRET: 'ts-secret', CHAT_DAILY_LIMIT: '100' }).env;
     const res2 = await call('/chat/status', {}, withoutAi);
-    expect(await res2.json()).toMatchObject({ ready: false, requiresTurnstile: true, dailyLimit: 100 });
+    expect(await res2.json()).toMatchObject({ ready: false, requiresPass: true, dailyLimit: 100 });
   });
 
   it('rejects non-POST methods on /chat and disallowed origins', async () => {
@@ -456,33 +457,22 @@ describe('/chat and /chat/status', () => {
     expect(ai.calls).toHaveLength(0);
   });
 
-  it('requires a chat Turnstile token when TURNSTILE_SECRET is set', async () => {
-    let verdict: Record<string, unknown> = { success: true, action: 'chat' };
-    const fetchStub = vi.fn(async () => Response.json(verdict));
-    vi.stubGlobal('fetch', fetchStub);
+  it('requires a valid visit pass when TURNSTILE_SECRET is set', async () => {
     const { env, gate } = makeEnv({ TURNSTILE_SECRET: 'ts-secret' });
+    const now = Math.floor(Date.now() / 1000);
 
     const missing = await postChat({ messages: [ask('Hi')] }, env);
-    expect(missing.status).toBe(400);
-    expect(await missing.json()).toMatchObject({ code: 'turnstile_required' });
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toMatchObject({ code: 'pass_required' });
 
-    const allowed = await postChat({ messages: [ask('Hi')], turnstileToken: 'tok-ok' }, env);
-    expect(allowed.status).toBe(200);
-    expect(fetchStub).toHaveBeenCalledWith(
-      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      expect.objectContaining({ method: 'POST' }),
-    );
+    const forged = await issuePass('another-secret', now);
+    const refused = await postChat({ messages: [ask('Hi')], pass: forged.pass }, env);
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toMatchObject({ code: 'pass_invalid' });
 
-    // Turnstile's test keys return no action at all.
-    verdict = { success: true };
-    expect((await postChat({ messages: [ask('Hi')], turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' }, env)).status).toBe(200);
-
-    // A token issued to the contact form is refused here.
-    verdict = { success: true, action: 'contact' };
-    const contactToken = await postChat({ messages: [ask('Hi')], turnstileToken: 'tok-contact' }, env);
-    expect(contactToken.status).toBe(400);
-    expect(await contactToken.json()).toMatchObject({ code: 'turnstile_failed' });
-    expect(gate.calls.filter((c) => c === 'admit')).toHaveLength(2);
+    const { pass } = await issuePass('ts-secret', now);
+    expect((await postChat({ messages: [ask('Hi')], pass }, env)).status).toBe(200);
+    expect(gate.calls.filter((c) => c === 'admit')).toHaveLength(1);
   });
 
   it('maps Workers AI neuron exhaustion errors to 429 daily_limit and gives the place back', async () => {
@@ -494,5 +484,61 @@ describe('/chat and /chat/status', () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ code: 'daily_limit' });
     expect(gate.usedOn(TODAY)).toBe(0);
+  });
+});
+
+describe('visit pass', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const now = 1_800_000_000;
+
+  it('matches the fixed vector the Lambda tests also check', async () => {
+    const { pass } = await issuePass('test-secret', now, 'AAAAAAAAAAAAAAAA');
+    expect(pass).toBe('v1.1800043200.AAAAAAAAAAAAAAAA.838qDWweiRSlaJpzmjKp972mpEfxWGOrfpubXEMMheg');
+  });
+
+  it('accepts its own passes until they expire', async () => {
+    const { pass, expiresAt } = await issuePass('s', now);
+    expect(expiresAt).toBe(now + PASS_TTL_SECONDS);
+    expect(await verifyPass('s', pass, now)).toBe(true);
+    expect(await verifyPass('s', pass, expiresAt)).toBe(false);
+    expect(await verifyPass('other', pass, now)).toBe(false);
+  });
+
+  it('rejects tampered and malformed passes', async () => {
+    const { pass } = await issuePass('s', now);
+    const [v, exp, nonce, sig] = pass.split('.');
+    expect(await verifyPass('s', `${v}.${Number(exp) + 100}.${nonce}.${sig}`, now)).toBe(false);
+    expect(await verifyPass('s', `${v}.${exp}.${nonce}x.${sig}`, now)).toBe(false);
+    expect(await verifyPass('s', 'v1.abc', now)).toBe(false);
+    expect(await verifyPass('s', 42, now)).toBe(false);
+  });
+
+  it('swaps a visit Turnstile token for a pass on POST /pass', async () => {
+    let verdict: Record<string, unknown> = { success: true, action: 'visit' };
+    const fetchStub = vi.fn(async () => Response.json(verdict));
+    vi.stubGlobal('fetch', fetchStub);
+    const { env } = makeEnv({ TURNSTILE_SECRET: 'ts-secret' });
+    const post = (body: unknown, origin = 'https://example.com') =>
+      call('/pass', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, env);
+
+    const ok = await post({ token: 'tok' });
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { pass: string };
+    expect(await verifyPass('ts-secret', body.pass, Math.floor(Date.now() / 1000))).toBe(true);
+    expect(fetchStub).toHaveBeenCalledWith('https://challenges.cloudflare.com/turnstile/v0/siteverify', expect.objectContaining({ method: 'POST' }));
+
+    expect((await post({})).status).toBe(400);
+    expect((await post({ token: 'tok' }, 'https://elsewhere.test')).status).toBe(403);
+
+    verdict = { success: true, action: 'login' };
+    expect(await (await post({ token: 'tok' })).json()).toMatchObject({ code: 'token_failed' });
+    verdict = { success: false };
+    expect((await post({ token: 'tok' })).status).toBe(400);
+    expect((await call('/pass', {}, env)).status).toBe(405);
+  });
+
+  it('reports when visit checks are not set up', async () => {
+    const res = await call('/pass', { method: 'POST', headers: { Origin: 'https://example.com' }, body: '{"token":"t"}' });
+    expect(res.status).toBe(503);
   });
 });

@@ -31,7 +31,7 @@ flowchart LR
     sns[SNS email]
   end
   browser -- pages --> pages
-  browser -- screenshots & AI chat --> worker
+  browser -- visit pass, screenshots & AI chat --> worker
   browser -- contact form --> lambda
   pages -- content --> db
   pages -- GitHub data --> worker
@@ -42,8 +42,7 @@ flowchart LR
   worker --- r2
   worker -- every 6 hours --> github[(GitHub API)]
   worker -- keep-alive & chat grounding --> db
-  lambda -- verify token --> turnstile[(Turnstile)]
-  worker -- verify chat token --> turnstile
+  worker -- one check per visit --> turnstile[(Turnstile)]
   lambda --> ddb
   lambda --> sns
 ```

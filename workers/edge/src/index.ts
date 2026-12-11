@@ -3,6 +3,7 @@ import type { Env } from './env';
 import { GITHUB_KEY, refreshGithub, type GithubCache } from './github';
 import { corsHeaders, json } from './http';
 import { serveMedia } from './media';
+import { handlePass } from './pass';
 import { repoList } from './repos';
 
 export type { Env };
@@ -46,6 +47,7 @@ const endpoints = {
   '/media/<path>': 'Project screenshots stored in R2.',
   '/chat': 'Streaming portfolio Q&A assistant backed by Cloudflare Workers AI (POST).',
   '/chat/status': 'Reports whether Workers AI chat is enabled and which model it runs.',
+  '/pass': 'Swaps one Turnstile token for a 12-hour visit pass that the chat and contact form accept (POST).',
 };
 
 export default {
@@ -70,6 +72,13 @@ export default {
         return json({ error: 'Method not allowed' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
       }
       return handleChat(request, env, cors);
+    }
+
+    if (url.pathname === '/pass') {
+      if (request.method !== 'POST') {
+        return json({ error: 'Method not allowed' }, 405, { ...cors, Allow: 'POST, OPTIONS' });
+      }
+      return handlePass(request, env, cors);
     }
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {

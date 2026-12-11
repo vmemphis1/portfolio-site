@@ -33,6 +33,8 @@ export interface MediaItem {
   /** Path relative to the media root, for example "kindred/discover.webp". */
   src: string;
   alt: string;
+  /** A short caption, shown under the project's main figure. */
+  caption?: string;
   width: number;
   height: number;
 }
@@ -78,8 +80,12 @@ export interface Profile {
   role: string;
   location: string;
   education: string | null;
+  /** The home page headline, in two tones: the statement, then what it covers. */
+  headline: [string, string];
   intro: string;
   about: string[];
+  /** The one-line stack list on the home page. */
+  stack: string[];
   links: ProfileLink[];
 }
 

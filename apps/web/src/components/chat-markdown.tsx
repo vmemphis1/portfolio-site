@@ -159,7 +159,7 @@ function parseBlocks(markdown: string): Block[] {
 export function ChatMarkdown({ content, onNavigate }: { content: string; onNavigate?: () => void }) {
   const blocks = parseBlocks(content);
   return (
-    <div className="space-y-2.5 text-[14px] leading-relaxed text-pretty">
+    <div className="space-y-3 text-[16.5px] leading-relaxed text-pretty">
       {blocks.map((block, index) => {
         if (block.kind === 'ul') {
           return (

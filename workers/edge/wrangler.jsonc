@@ -40,6 +40,6 @@
   //   GITHUB_TOKEN       optional fine-grained token with read-only access to public repositories
   //   REVALIDATE_SECRET  a long random token of the Worker's own. Vercel keeps only its SHA-256
   //                      digest, in REVALIDATE_TOKEN_HASHES, so the token itself is never copied.
-  //   TURNSTILE_SECRET   Cloudflare Turnstile secret key. Recommended: /chat skips the bot check
-  //                      without it. Use the contact form widget's secret, as the chat shares that widget.
+  //   TURNSTILE_SECRET   Cloudflare Turnstile secret key. Used to verify the one check per visit and to
+  //                      sign visit passes, which /chat and the AWS contact function both accept.
 }

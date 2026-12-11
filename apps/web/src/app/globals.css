@@ -2,19 +2,19 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Surfaces, inks and the four provider colours. Provider colours are the first four slots of a
-   colour-blind-checked categorical palette, stepped separately for light and dark. */
+/* Warm paper surfaces and soft inks. Provider colours are the first four slots of a colour-blind-checked
+   categorical palette, stepped separately for light and dark. */
 :root {
   color-scheme: light;
-  --page: #fafafa;
-  --surface: #ffffff;
-  --sunken: #f3f3f3;
-  --ink: #191919;
-  --ink-2: #5c5c5c;
-  --ink-3: #858585;
-  --line: rgba(11, 11, 11, 0.1);
-  --line-strong: rgba(11, 11, 11, 0.2);
-  --grid: #e7e7e7;
+  --page: #f7f6f2;
+  --surface: #fbfaf7;
+  --sunken: #eeece6;
+  --ink: #1b1a18;
+  --ink-2: #6e6b64;
+  --ink-3: #9b978e;
+  --line: rgba(27, 26, 24, 0.11);
+  --line-strong: rgba(27, 26, 24, 0.22);
+  --grid: #e4e1da;
   --vercel: #257de0;
   --cloudflare: #f47230;
   --supabase: #00b894;
@@ -24,19 +24,20 @@
   --good-text: #006c10;
   --critical: #dc3c3d;
   --critical-text: #b3261e;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dark {
   color-scheme: dark;
-  --page: #0b0b0b;
-  --surface: #151515;
-  --sunken: #1d1d1d;
-  --ink: #efefef;
-  --ink-2: #a6a6a6;
-  --ink-3: #7c7c7c;
-  --line: rgba(255, 255, 255, 0.1);
-  --line-strong: rgba(255, 255, 255, 0.2);
-  --grid: #303030;
+  --page: #121110;
+  --surface: #181715;
+  --sunken: #201f1c;
+  --ink: #ecebe6;
+  --ink-2: #a29f97;
+  --ink-3: #75726b;
+  --line: rgba(236, 235, 230, 0.1);
+  --line-strong: rgba(236, 235, 230, 0.2);
+  --grid: #2c2a27;
   --vercel: #338ced;
   --cloudflare: #e76624;
   --supabase: #00a888;
@@ -49,6 +50,7 @@
 }
 
 @theme inline {
+  --font-serif: var(--font-newsreader), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: var(--font-geist-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-page: var(--page);
@@ -76,28 +78,33 @@
     background: var(--page);
     color: var(--ink);
     -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
-    font-family: var(--font-sans);
+    font-family: var(--font-serif);
+    font-size: 18px;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    font-feature-settings: 'kern', 'liga', 'onum';
+    transition: background-color 0.4s ease, color 0.4s ease;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--vercel) 28%, transparent);
+    background: color-mix(in srgb, var(--ink) 14%, transparent);
   }
 
   a {
-    text-underline-offset: 3px;
+    text-underline-offset: 4px;
     text-decoration-thickness: 1px;
   }
 
   :focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-    border-radius: 6px;
+    outline: 1.5px solid var(--ink);
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 
   summary {
@@ -111,7 +118,7 @@
 }
 
 @layer components {
-  /* Bulleted lists inside project write-ups. */
+  /* Bulleted lists inside write-ups. */
   .list-dash > li {
     position: relative;
     padding-left: 1.25rem;
@@ -121,14 +128,139 @@
     content: '';
     position: absolute;
     left: 0.1rem;
-    top: 0.72em;
+    top: 0.8em;
     width: 0.55rem;
     height: 1px;
     background: var(--ink-3);
   }
 
   .tabular {
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  /* An underline that draws itself from left to right on hover. */
+  .link-sweep {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.45s var(--ease-out), color 0.2s ease;
+    padding-bottom: 1px;
+  }
+
+  .link-sweep:hover,
+  .link-sweep:focus-visible,
+  .link-sweep[aria-current='page'] {
+    background-size: 100% 1px;
+  }
+
+  /* A resting underline that retracts and redraws on hover. */
+  .link-under {
+    background-image: linear-gradient(var(--line-strong), var(--line-strong)), linear-gradient(currentColor, currentColor);
+    background-size: 100% 1px, 0% 1px;
+    background-position: 0 100%, 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.5s var(--ease-out);
+    padding-bottom: 1px;
+  }
+
+  .link-under:hover,
+  .link-under:focus-visible {
+    background-size: 100% 1px, 100% 1px;
+  }
+
+  /* Entrance on first paint. Items stagger by --i. */
+  .rise {
+    animation: rise 1s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 80ms + 60ms);
+  }
+
+  /* Revealed as they scroll into view. Hidden only when scripts run, so the page reads fine without them. */
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 0.9s var(--ease-out),
+      transform 0.9s var(--ease-out);
+    transition-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  .js [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+  }
+
+  .page-enter {
+    animation: page-enter 0.7s var(--ease-out) both;
+  }
+
+  .sheet-in {
+    animation: sheet-in 0.55s var(--ease-out) both;
+  }
+
+  .fade-in {
+    animation: fade-in 0.4s ease both;
+  }
+
+  .caret::after {
+    content: '';
+    display: inline-block;
+    width: 1px;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: -0.12em;
+    background: currentColor;
+    animation: caret 1s steps(1) infinite;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
   }
 }
 
@@ -137,7 +269,14 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
   }
 }

@@ -12,8 +12,8 @@ const config: NextConfig = {
   transpilePackages: ['@portfolio/content'],
   poweredByHeader: false,
   async redirects() {
-    // The Skills page was folded into the home page and each project page.
-    return [{ source: '/skills', destination: '/#skills', permanent: true }];
+    // The old Skills page now lives on the home page.
+    return [{ source: '/skills', destination: '/#about', permanent: true }];
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

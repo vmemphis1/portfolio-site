@@ -52,8 +52,9 @@ migration, and `psql` with the connection string runs the seed.
 ### Turnstile
 
 In the Cloudflare dashboard, add a Turnstile widget in **Managed** mode. Add the site's hostname and
-`localhost` as allowed hostnames. Keep the site key for Vercel. The secret key goes to both AWS and the Worker,
-because the contact form and the AI chat share this widget.
+`localhost` as allowed hostnames. Keep the site key for Vercel. The secret key goes to both AWS and the Worker:
+the Worker uses it to check the one Turnstile check per visit and sign visit passes, and the contact Lambda
+uses it to check those passes.
 
 ### Worker, KV and R2
 
@@ -79,12 +80,12 @@ TOKEN=$(openssl rand -hex 32)
 printf %s "$TOKEN" | npx wrangler secret put REVALIDATE_SECRET
 printf %s "$TOKEN" | shasum -a 256          # the digest for Vercel
 unset TOKEN
-npx wrangler secret put TURNSTILE_SECRET    # the Turnstile secret key, so AI chat requests must pass the bot check
+npx wrangler secret put TURNSTILE_SECRET    # the Turnstile secret key, used to issue and check visit passes
 npx wrangler secret put GITHUB_TOKEN        # optional, a fine-grained read-only token for public repositories
 ```
 
 Without `TURNSTILE_SECRET` the chat still works, but scripts can call `/chat` directly and only the rate limits
-stand in their way.
+stand in their way. `/pass` also answers 503, so the contact form stays offline.
 
 Wrangler creates the KV namespace, R2 bucket, Workers AI binding and the `ChatGate` Durable Object on deploy.
 The Durable Object keeps the AI chat limits, so they hold in every Cloudflare location.
@@ -101,7 +102,7 @@ The GitHub token matters more than it looks. Without one, GitHub allows 60 reque
 address, and Workers share their outgoing addresses with many other customers.
 
 Check it works by opening `https://portfolio-edge.<your-subdomain>.workers.dev/ping`, `/github` and `/chat/status`.
-Once `TURNSTILE_SECRET` is set, `/chat/status` shows `"requiresTurnstile": true`.
+Once `TURNSTILE_SECRET` is set, `/chat/status` shows `"requiresPass": true`.
 
 ## 4. AWS
 
@@ -176,7 +177,7 @@ Allowances were checked in December 2026. Expected use assumes about 2,000 visit
 
 What keeps AWS at zero:
 
-- The Turnstile token is checked before anything is written or sent, so bots cannot run up usage.
+- The visit pass is checked before anything is written or sent, so bots cannot run up usage.
 - Each network can send at most five messages an hour.
 - DynamoDB has one provisioned read and write unit. Heavy traffic is throttled, not billed.
 - Messages expire after 90 days and logs after one week.
@@ -195,8 +196,9 @@ plan, where the always-free allowances above still apply.
   run at 17 minutes past every sixth hour UTC. A missing or expired `GITHUB_TOKEN` is the usual cause.
 - **The contact form says it only accepts messages from the portfolio site.** Add the exact origin to
   `allowedOrigins` and deploy the CDK stack again.
-- **The contact form says the security check failed.** Add the site's hostname to the Turnstile widget.
-- **The AI chat says the security check failed.** The Worker's `TURNSTILE_SECRET` must be the secret key of the
-  widget whose site key Vercel uses. Set it again with `npx wrangler secret put TURNSTILE_SECRET`.
+- **The contact form says this browser could not be checked.** Add the site's hostname to the Turnstile
+  widget, and make sure `NEXT_PUBLIC_EDGE_URL` points at the Worker.
+- **Visit passes are refused.** The Worker's `TURNSTILE_SECRET`, the AWS parameter and the site key Vercel uses
+  must all belong to the same widget. Set the Worker's again with `npx wrangler secret put TURNSTILE_SECRET`.
 - **The CDK deploy fails on reserved concurrency.** Leave `reservedConcurrency` unset, or ask AWS to raise
   the account's concurrency quota.

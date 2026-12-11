@@ -458,7 +458,7 @@ export function answerLocally(options: PromptOptions): string {
     }
     return [
       ...extras,
-      `You can send ${profile.name} a message through the [Contact](/contact) page (it goes through Cloudflare Turnstile, AWS Lambda, DynamoDB and SNS email).`,
+      `You can send ${profile.name} a message through the [Contact](/contact) page (it goes through a Cloudflare Turnstile visit check, AWS Lambda, DynamoDB and SNS email).`,
       githubLink ? `His code is on [GitHub](${githubLink.href}).` : null,
     ]
       .filter(Boolean)

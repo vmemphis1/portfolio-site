@@ -42,10 +42,9 @@ Supabase project from pausing after a week.
 - Screenshots are served with week-long browser caching and ETags. R2 has no download fees.
 - AI chat uses `@cf/google/gemma-4-26b-a4b-it` (with thinking disabled to save output tokens), grounded in
   live portfolio rows from Supabase (cached in Worker memory for five minutes, zero KV writes) plus the
-  compact project index and cached GitHub activity. Origin validation, a Turnstile check, a limit of 12 chats
+  compact project index and cached GitHub activity. Origin validation, a valid visit pass, a limit of 12 chats
   per network address in any ten minutes and a daily cap (250 by default) keep usage inside Cloudflare's
-  hard-capped 10,000 free neurons a day. The Turnstile token must have been issued for the chat, so a token
-  from the contact form is refused.
+  hard-capped 10,000 free neurons a day.
 - Both limits live in one SQLite-backed Durable Object, `ChatGate`. Every Cloudflare location asks the same
   instance, and it handles one request at a time, so the limits hold everywhere and two chats arriving
   together cannot both take the last place. It stores only hashes of network addresses, and clears out any
@@ -58,10 +57,25 @@ Supabase project from pausing after a week.
 - The free plan's 10 ms CPU limit is not a problem, because waiting on the network or model inference does
   not count as CPU time.
 
+## Visit check: one Turnstile check per visit
+
+Pages are never gated, so search engines and AI agents that open a link (for example from a resume) can read
+everything. Only the chat and the contact form need proof of a person.
+
+Shortly after the first page loads, the browser runs one Turnstile check in the background with the `visit`
+action. It is invisible unless Cloudflare wants an interaction. The browser posts the token to the Worker's
+`POST /pass`, which verifies it with Cloudflare and returns a pass that lasts 12 hours:
+`v1.<expiry>.<nonce>.<HMAC-SHA256 signature>`. The browser keeps it in local storage and sends it with every
+chat and contact request. A refused pass is forgotten and the check runs once more.
+
+The signing key is `HMAC-SHA256(turnstileSecret, "portfolio-visit-pass-v1")`. The Worker and the contact
+Lambda already hold the Turnstile secret, so no new secret is needed, and the Lambda checks a pass without
+calling Cloudflare. A fixed test vector in both test suites proves the two implementations agree.
+
 ## Contact form: AWS, chosen for control
 
 The browser posts straight to a Lambda function URL. The function checks the request's origin and the
-Turnstile token, applies a per-network rate limit, writes the message to DynamoDB with a 90-day expiry and
+visit pass, applies a per-network rate limit, writes the message to DynamoDB with a 90-day expiry and
 publishes it to SNS, which emails it.
 
 Every choice favours a fixed cost of zero over convenience:

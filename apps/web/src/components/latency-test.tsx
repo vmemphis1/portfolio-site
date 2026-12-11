@@ -140,8 +140,8 @@ export function LatencyTest() {
   const runningName = targets.find((t) => t.id === running)?.name;
 
   return (
-    <div ref={root} className="rounded-xl border border-line bg-surface">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+    <div ref={root} className="border-y border-line">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3.5">
         <p className="text-sm text-ink-2" aria-live="polite">
           {runningName ? `Testing ${runningName}…` : runs > 0 ? 'Finished. Times are from your browser.' : 'Ready to test'}
         </p>
@@ -149,13 +149,13 @@ export function LatencyTest() {
           type="button"
           onClick={() => void run()}
           disabled={running !== null}
-          className="inline-flex h-9 items-center rounded-lg border border-line-strong px-3.5 text-sm font-medium transition-colors hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-sm transition-colors hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-50"
         >
           {runs > 0 ? 'Run again' : 'Run test'}
         </button>
       </div>
 
-      <div className="px-5 pt-5 pb-4">
+      <div className="pt-5 pb-4">
         <ul className="space-y-1">
           {targets.map((target) => {
             const result = results[target.id];
@@ -189,7 +189,7 @@ export function LatencyTest() {
                   {value !== null ? (
                     <span
                       aria-hidden
-                      className="absolute top-1/2 left-0 h-3.5 -translate-y-1/2 rounded-r-[4px] transition-[width] duration-300"
+                      className="absolute top-1/2 left-0 h-3.5 -translate-y-1/2 rounded-r-[4px] transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
                       style={{ width: `${Math.max((value / scaleMax) * 100, 0.8)}%`, background: `var(--${target.id})` }}
                     />
                   ) : result.state === 'running' || (result.state === 'waiting' && running === target.id) ? (
@@ -249,11 +249,11 @@ export function LatencyTest() {
       </div>
 
       <details className="group border-t border-line">
-        <summary className="flex items-center justify-between px-5 py-3 text-sm text-ink-2 hover:text-ink">
+        <summary className="flex items-center justify-between py-3 text-sm text-ink-2 hover:text-ink">
           Show as a table
           <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
         </summary>
-        <div className="overflow-x-auto px-5 pb-4">
+        <div className="overflow-x-auto pb-4">
           <table className="w-full min-w-[540px] text-left text-sm">
             <thead className="text-ink-2">
               <tr className="border-b border-line">
