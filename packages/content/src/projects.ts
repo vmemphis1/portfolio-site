@@ -49,7 +49,7 @@ export const projects: Project[] = [
       'Passkeys remove password storage entirely. The work moves to issuing and checking one-time challenges and managing sessions on the server.',
     ],
     media: [
-      { src: 'kindred/discover.webp', alt: 'Kindred discover view with a name card for Parth, its pronunciation, meaning and swipe buttons', width: 1600, height: 1000 },
+      { src: 'kindred/discover.webp', caption: 'The discover deck, with a name card and swipe controls.', alt: 'Kindred discover view with a name card for Parth, its pronunciation, meaning and swipe buttons', width: 1600, height: 1000 },
       { src: 'kindred/explore.webp', alt: 'Kindred explore view with a search box, meaning filters and a grid of name cards', width: 1600, height: 911 },
       { src: 'kindred/mobile.webp', alt: 'Kindred on a phone, with the name card, swipe buttons and bottom navigation', width: 840, height: 1720 },
     ],
@@ -109,7 +109,7 @@ export const projects: Project[] = [
       'Data quirks hide in plain sight. Yahoo index opening prices inflated ASX 200 variance by a median of 24 percent a year, so the study measured indices through tracking funds.',
     ],
     media: [
-      { src: 'transformer-volatility-forecasting/cost-vs-accuracy.webp', alt: 'Scatter charts of forecast loss relative to HAR-RV against training time for each model, next day and next five days', width: 1600, height: 766 },
+      { src: 'transformer-volatility-forecasting/cost-vs-accuracy.webp', caption: 'Forecast loss relative to HAR-RV against training time, by model.', alt: 'Scatter charts of forecast loss relative to HAR-RV against training time for each model, next day and next five days', width: 1600, height: 766 },
       { src: 'transformer-volatility-forecasting/loss-ratios.webp', alt: 'Dot charts of each model’s test-period QLIKE loss relative to HAR-RV, next day and next five days, with seed ranges for the neural networks', width: 1600, height: 758 },
       { src: 'transformer-volatility-forecasting/crisis-spy.webp', alt: 'Next-day volatility forecasts for the S&P 500 fund from February to May 2020, one panel each for HAR-RV, HAR-X, GARCH, the LSTM and the transformer, against realised volatility', width: 1600, height: 1739 },
     ],
@@ -168,7 +168,7 @@ export const projects: Project[] = [
       'Real archives contain bad ticks. Treating minutes with no trades as missing data removed a false 2.4 percent basis on 11 January 2021.',
     ],
     media: [
-      { src: 'carrybot/calibration.webp', alt: 'Calibration chart comparing mean predicted and mean realised net carry for each predicted-carry bucket', width: 1600, height: 800 },
+      { src: 'carrybot/calibration.webp', caption: 'Predicted against realised net carry, by prediction bucket.', alt: 'Calibration chart comparing mean predicted and mean realised net carry for each predicted-carry bucket', width: 1600, height: 800 },
       { src: 'carrybot/backtest.webp', alt: 'Top of the carrybot backtest report with out-of-sample result tiles and the results-by-segment table', width: 1600, height: 1075 },
       { src: 'carrybot/equity.webp', alt: 'Out-of-sample equity curve comparing net profit in Australian dollars with holding cash', width: 1600, height: 700 },
     ],
@@ -227,7 +227,7 @@ export const projects: Project[] = [
       'Automated parsers need loud failure modes. If the PDF layout changes, nothing is saved and the problem appears on the Data screen.',
     ],
     media: [
-      { src: 'aus-housing-terminal/overview.webp', alt: 'Market overview table for every region with phase, gradient, acceleration and a 16-month index chart, using synthetic demo data', width: 1600, height: 745 },
+      { src: 'aus-housing-terminal/overview.webp', caption: 'Market overview for every region.', alt: 'Market overview table for every region with phase, gradient, acceleration and a 16-month index chart, using synthetic demo data', width: 1600, height: 745 },
       { src: 'aus-housing-terminal/city.webp', alt: 'City detail with index level coloured by phase, gradient bars and turning-point markers, using synthetic demo data', width: 1600, height: 1076 },
       { src: 'aus-housing-terminal/map.webp', alt: 'Momentum map plotting gradient against acceleration for every region, using synthetic demo data', width: 1600, height: 1022 },
     ],
@@ -283,7 +283,7 @@ export const projects: Project[] = [
       'Automated quotation checks catch transcription errors before they become claims.',
     ],
     media: [
-      { src: 'ai-finance-governance-explorer/query-evidence.webp', alt: 'Explore view answering which firms describe an AI review process, with the cited JPMorgan evidence in the inspector', width: 1480, height: 550 },
+      { src: 'ai-finance-governance-explorer/query-evidence.webp', caption: 'A query answered with its source evidence.', alt: 'Explore view answering which firms describe an AI review process, with the cited JPMorgan evidence in the inspector', width: 1480, height: 550 },
       { src: 'ai-finance-governance-explorer/guided-builder.webp', alt: 'Guided query builder following the approval-process relationship from financial firms', width: 1200, height: 900 },
       { src: 'ai-finance-governance-explorer/graph.webp', alt: 'Graph view showing the JPMorgan approval record linked to the institution and its evidence', width: 1200, height: 680 },
     ],
@@ -345,7 +345,7 @@ export const projects: Project[] = [
   {
     slug: 'life-story-collection',
     title: 'Life story collection',
-    tagline: 'A public collection of one person’s life stories at paulbluett.com, with a private writing desk for the author and a printable book that rebuilds itself.',
+    tagline: 'A public collection of life stories at paulbluett.com, with a private writing desk and a printable book.',
     summary: [
       'The site publishes one author’s life stories on their own domain. Readers browse the stories on a timeline by year, search them, and sort them by when they happened or when they were posted. Each story has its own page with a main photo and caption, and a shared link shows the story’s title, summary and photo.',
       'The author signs in to a private writing desk to draft, edit and publish each story, and to add one main photo with a caption. The desk accepts JPEG, PNG and WebP photos up to 10\u00a0MB. Drafts and their photos stay private until the story is published.',
@@ -401,7 +401,7 @@ export const projects: Project[] = [
   {
     slug: 'multi-cloud-portfolio',
     title: 'Multi-cloud portfolio',
-    tagline: 'This site. Each part runs on the platform that suits it best, and every part stays inside a free tier.',
+    tagline: 'A multi-cloud portfolio spread across four platforms.',
     summary: [
       'Vercel renders and serves the pages. Supabase stores the project write-ups in Postgres and tells Vercel to rebuild a page when a row changes. A Cloudflare Worker caches GitHub activity at the edge and serves screenshots from R2, and an AWS Lambda function handles the contact form.',
       'The Stack page explains each choice, lists the free allowances and the expected use of each, and measures every platform from the visitor’s own browser.',
@@ -448,6 +448,7 @@ export const projects: Project[] = [
     media: [
       {
         src: 'multi-cloud-portfolio/architecture.webp',
+        caption: 'How the four platforms connect.',
         alt: 'Architecture diagram from the Stack page. The visitor’s browser loads pages from Vercel, screenshots from Cloudflare and sends the contact form to AWS, while Vercel reads content from Supabase.',
         width: 1600,
         height: 900,

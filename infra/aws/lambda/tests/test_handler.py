@@ -1,4 +1,4 @@
-"""Tests for the contact handler. AWS clients and the Turnstile call are replaced with fakes."""
+"""Tests for the contact handler. AWS clients are replaced with fakes."""
 
 import json
 import sys
@@ -61,7 +61,6 @@ def aws(monkeypatch):
     fakes = {"dynamodb": FakeDynamo(), "sns": FakeSns(), "ssm": FakeSsm()}
     monkeypatch.setattr(handler, "_clients", fakes)
     monkeypatch.setattr(handler, "_secret_cache", {})
-    monkeypatch.setattr(handler, "verify_turnstile", lambda token, ip: {"success": True, "action": "contact"})
     return fakes
 
 
@@ -76,8 +75,20 @@ def post(body, origin=ORIGIN, ip="203.0.113.7"):
     )
 
 
+def make_pass(secret="turnstile-secret", expires_at=None):
+    import base64
+    import hashlib
+    import hmac
+    import time
+
+    payload = f"v1.{expires_at or int(time.time()) + 3600}.nonce"
+    key = hmac.new(secret.encode(), b"portfolio-visit-pass-v1", hashlib.sha256).digest()
+    sig = base64.urlsafe_b64encode(hmac.new(key, payload.encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
+    return f"{payload}.{sig}"
+
+
 def valid(**overrides):
-    return {"name": "Alex Example", "email": "alex@example.com", "message": "Hello there", "website": "", "token": "tok", **overrides}
+    return {"name": "Alex Example", "email": "alex@example.com", "message": "Hello there", "website": "", "pass": make_pass(), **overrides}
 
 
 def error_of(result):
@@ -147,24 +158,29 @@ def test_unreadable_body_is_refused(aws):
     assert handler.handler(event)["statusCode"] == 400
 
 
-def test_failed_turnstile_check_stops_everything(aws, monkeypatch):
-    monkeypatch.setattr(handler, "verify_turnstile", lambda token, ip: {"success": False, "error-codes": ["invalid-input-response"]})
-    result = post(valid())
+# The same vector is checked in workers/edge/test/worker.test.ts, so both sides agree on the format.
+VECTOR = "v1.1800043200.AAAAAAAAAAAAAAAA.838qDWweiRSlaJpzmjKp972mpEfxWGOrfpubXEMMheg"
+
+
+def test_pass_matches_the_worker_vector():
+    assert handler.pass_is_valid(VECTOR, "test-secret", 1_800_000_000)
+    assert not handler.pass_is_valid(VECTOR, "other-secret", 1_800_000_000)
+    assert not handler.pass_is_valid(VECTOR, "test-secret", 1_800_043_200)
+    assert not handler.pass_is_valid(VECTOR.replace("1800043200", "1800043201"), "test-secret", 1_800_000_000)
+    assert not handler.pass_is_valid("v1.abc", "test-secret", 1_800_000_000)
+
+
+def test_invalid_pass_stops_everything(aws):
+    result = post(valid(**{"pass": "v1.9999999999.x.y"}))
     assert result["statusCode"] == 403
+    assert json.loads(result["body"])["code"] == "pass_invalid"
     assert aws["dynamodb"].updates == [] and aws["dynamodb"].items == []
 
 
-def test_missing_token_is_refused_without_calling_turnstile(aws, monkeypatch):
-    def boom(token, ip):
-        raise AssertionError("should not be called")
-
-    monkeypatch.setattr(handler, "verify_turnstile", boom)
-    assert post(valid(token=""))["statusCode"] == 403
-
-
-def test_turnstile_action_must_match(aws, monkeypatch):
-    monkeypatch.setattr(handler, "verify_turnstile", lambda token, ip: {"success": True, "action": "login"})
-    assert post(valid())["statusCode"] == 403
+def test_missing_pass_is_refused(aws):
+    result = post(valid(**{"pass": ""}))
+    assert result["statusCode"] == 403
+    assert json.loads(result["body"])["code"] == "pass_required"
 
 
 def test_rate_limit(aws):

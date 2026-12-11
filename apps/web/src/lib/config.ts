@@ -19,5 +19,8 @@ export const config = {
   turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || null,
 } as const;
 
+/** The one-per-visit Turnstile check needs both the Worker and a site key. The chat and contact form rely on it. */
+export const passEnabled = Boolean(config.edgeUrl && config.turnstileSiteKey);
+
 /** How long statically generated pages and cached fetches stay fresh before Next.js regenerates them. */
 export const REVALIDATE_SECONDS = 3600;

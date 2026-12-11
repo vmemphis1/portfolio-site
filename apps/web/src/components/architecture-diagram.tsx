@@ -47,10 +47,11 @@ export function ArchitectureDiagram() {
     >
       <title id="arch-title">How this site’s platforms connect</title>
       <desc id="arch-desc">
-        The visitor’s browser loads pages from Vercel, screenshots and AI chat replies from Cloudflare, and sends the
-        contact form to AWS. Vercel reads content from Supabase and GitHub data from Cloudflare, and Supabase asks
-        Vercel to rebuild pages when content changes. Cloudflare refreshes GitHub data and keeps Supabase awake every
-        six hours. AWS checks each message with Turnstile and emails it to the owner.
+        The visitor’s browser loads pages from Vercel, gets screenshots, AI chat replies and a visit pass from Cloudflare,
+        and sends the contact form to AWS. Cloudflare checks each visit once with Turnstile. Vercel reads content from
+        Supabase and GitHub data from Cloudflare, and Supabase asks Vercel to rebuild pages when content changes.
+        Cloudflare refreshes GitHub data and keeps Supabase awake every six hours. AWS checks the visit pass and emails
+        each message to the owner.
       </desc>
       <defs>
         <marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -70,7 +71,7 @@ export function ArchitectureDiagram() {
         <path d="M385 64 V148" />
         <path d="M925 64 V148" />
       </g>
-      <Label x={123} y={110}>screenshots & AI chat</Label>
+      <Label x={123} y={110}>visit check, chat & screenshots</Label>
       <Label x={393} y={110}>pages</Label>
       <Label x={933} y={110}>contact form</Label>
 
@@ -96,21 +97,21 @@ export function ArchitectureDiagram() {
         <path d="M482 182 H557" />
         <path d="M558 216 H483" />
         <path d="M170 246 V300 H655 V249" />
-        <path d="M115 246 V353" />
-        <path d="M850 246 V353" />
+        <path d="M60 246 V353" />
+        <path d="M150 246 V353" />
         <path d="M975 246 V353" />
       </g>
       <Label x={250} y={177} anchor="middle">GitHub data</Label>
       <Label x={520} y={173} anchor="middle">content</Label>
       <Label x={520} y={234} anchor="middle">rebuild</Label>
       <Label x={412} y={292} anchor="middle">keep-alive query every 6 hours</Label>
-      <Label x={123} y={334}>every 6 hours</Label>
-      <Label x={858} y={334}>verify</Label>
+      <Label x={66} y={334}>6-hourly</Label>
+      <Label x={156} y={334}>verify</Label>
       <Label x={983} y={334}>email</Label>
 
       {/* Outside services */}
-      <External x={20} w={190}>GitHub API</External>
-      <External x={770} w={150}>Turnstile API</External>
+      <External x={20} w={100}>GitHub API</External>
+      <External x={128} w={120}>Turnstile API</External>
       <External x={935} w={85}>Inbox</External>
     </svg>
   );

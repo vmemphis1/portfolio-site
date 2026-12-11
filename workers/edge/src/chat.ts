@@ -4,6 +4,7 @@ import type { Env } from './env';
 import type { Admission } from './gate';
 import { GITHUB_KEY, type GithubCache } from './github';
 import { json, originMatcher } from './http';
+import { clientIp, verifyPass } from './pass';
 
 export const DEFAULT_CHAT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 export const DEFAULT_DAILY_LIMIT = 250;
@@ -32,30 +33,7 @@ async function hashText(value: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function clientIp(request: Request): string {
-  return (
-    request.headers.get('CF-Connecting-IP')?.trim() ||
-    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
-    'unknown'
-  );
-}
-
 const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
-/** Asks Cloudflare whether the token is genuine and was issued for the chat rather than another form on the site. */
-async function verifyTurnstile(secret: string, token: string, ip: string): Promise<boolean> {
-  const form = new URLSearchParams({ secret, response: token });
-  if (ip !== 'unknown') form.set('remoteip', ip);
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    body: form,
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!response.ok) return false;
-  const result = (await response.json().catch(() => null)) as { success?: boolean; action?: string | null } | null;
-  // Turnstile's test keys return no action, so only a different action fails, as in the contact form's check.
-  return result?.success === true && (result.action ?? 'chat') === 'chat';
-}
 
 /**
  * Keeps the latest question and every earlier exchange whose reply this Worker wrote. A browser can send any
@@ -90,7 +68,7 @@ export function trustedHistory(
 interface ParsedChatRequest {
   messages: ChatMessage[];
   currentPath: string | null;
-  turnstileToken: string | null;
+  pass: string | null;
 }
 
 function validatePayload(body: unknown): { ok: true; value: ParsedChatRequest } | { ok: false; error: string } {
@@ -131,10 +109,10 @@ function validatePayload(body: unknown): { ok: true; value: ParsedChatRequest } 
   const currentPath =
     typeof rawPath === 'string' && rawPath.startsWith('/') && rawPath.length <= 120 ? rawPath : null;
 
-  const rawToken = record.turnstileToken;
-  const turnstileToken = typeof rawToken === 'string' && rawToken.trim().length > 0 ? rawToken.trim() : null;
+  const rawPass = record.pass;
+  const pass = typeof rawPass === 'string' && rawPass.trim().length > 0 ? rawPass.trim() : null;
 
-  return { ok: true, value: { messages, currentPath, turnstileToken } };
+  return { ok: true, value: { messages, currentPath, pass } };
 }
 
 /** Extracts text deltas from both OpenAI-compatible and legacy Workers AI SSE payloads. */
@@ -226,7 +204,7 @@ export function chatStatus(env: Env, cors: Record<string, string>): Response {
     {
       ready: Boolean(env.AI),
       model: chatModel(env),
-      requiresTurnstile: Boolean(env.TURNSTILE_SECRET),
+      requiresPass: Boolean(env.TURNSTILE_SECRET),
       dailyLimit: dailyLimitFor(env),
     },
     200,
@@ -268,14 +246,12 @@ export async function handleChat(request: Request, env: Env, cors: Record<string
   }
 
   if (env.TURNSTILE_SECRET) {
-    if (!validated.value.turnstileToken) {
-      return json({ error: 'Please complete the security check before chatting.', code: 'turnstile_required' }, 400, cors);
+    if (!validated.value.pass) {
+      return json({ error: 'This browser has not been checked yet.', code: 'pass_required' }, 401, cors);
     }
-    const verified = await verifyTurnstile(env.TURNSTILE_SECRET, validated.value.turnstileToken, clientIp(request)).catch(
-      () => false,
-    );
-    if (!verified) {
-      return json({ error: 'The security check failed. Please try again.', code: 'turnstile_failed' }, 400, cors);
+    const valid = await verifyPass(env.TURNSTILE_SECRET, validated.value.pass, Math.floor(Date.now() / 1000)).catch(() => false);
+    if (!valid) {
+      return json({ error: 'The visit check has expired. Please try again.', code: 'pass_invalid' }, 401, cors);
     }
   }
 

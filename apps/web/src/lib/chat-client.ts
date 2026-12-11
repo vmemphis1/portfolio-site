@@ -6,7 +6,7 @@ export type ChatFallbackReason = 'not-configured' | 'daily-limit' | 'unavailable
 export interface ChatStatusInfo {
   ready: boolean;
   model: string | null;
-  requiresTurnstile: boolean;
+  requiresPass: boolean;
 }
 
 export interface ChatReplyResult {
@@ -69,21 +69,21 @@ export function parseSseChunk(buffer: string, chunk: string): { deltas: string[]
 }
 
 export async function fetchChatStatus(edgeUrl: string | null): Promise<ChatStatusInfo> {
-  if (!edgeUrl) return { ready: false, model: null, requiresTurnstile: false };
+  if (!edgeUrl) return { ready: false, model: null, requiresPass: false };
   try {
     const response = await fetch(`${edgeUrl}/chat/status`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(4000),
     });
-    if (!response.ok) return { ready: false, model: null, requiresTurnstile: false };
-    const body = (await response.json()) as { ready?: unknown; model?: unknown; requiresTurnstile?: unknown };
+    if (!response.ok) return { ready: false, model: null, requiresPass: false };
+    const body = (await response.json()) as { ready?: unknown; model?: unknown; requiresPass?: unknown };
     return {
       ready: body.ready === true,
       model: typeof body.model === 'string' ? body.model : null,
-      requiresTurnstile: body.requiresTurnstile === true,
+      requiresPass: body.requiresPass === true,
     };
   } catch {
-    return { ready: false, model: null, requiresTurnstile: false };
+    return { ready: false, model: null, requiresPass: false };
   }
 }
 
@@ -92,7 +92,7 @@ export interface SendChatOptions {
   currentPath: string;
   knowledge: ChatKnowledge;
   edgeUrl: string | null;
-  turnstileToken?: string | null;
+  pass?: string | null;
   signal?: AbortSignal;
   onDelta?: (delta: string) => void;
 }
@@ -102,7 +102,7 @@ export interface SendChatOptions {
  * to the zero-cost grounded local lookup if running locally, offline, or past the daily free cap.
  */
 export async function sendChatMessage(options: SendChatOptions): Promise<ChatReplyResult> {
-  const { messages, currentPath, knowledge, edgeUrl, turnstileToken, signal, onDelta } = options;
+  const { messages, currentPath, knowledge, edgeUrl, pass, signal, onDelta } = options;
 
   const localFallback = (reason: ChatFallbackReason): ChatReplyResult => {
     const text = answerLocally({ ...knowledge, messages, currentPath });
@@ -122,7 +122,7 @@ export async function sendChatMessage(options: SendChatOptions): Promise<ChatRep
       body: JSON.stringify({
         messages: messages.slice(-8),
         currentPath,
-        ...(turnstileToken ? { turnstileToken } : {}),
+        ...(pass ? { pass } : {}),
       }),
       signal,
     });

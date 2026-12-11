@@ -1,8 +1,11 @@
 """Contact form handler behind a Lambda function URL.
 
 GET  any path  answers the latency test with the region and whether this was a cold start.
-POST /         validates a message, verifies the Turnstile token, applies a per-network rate limit,
+POST /         validates a message, checks the visit pass, applies a per-network rate limit,
                stores the message in DynamoDB and emails it through SNS.
+
+The visit pass is issued by the Cloudflare Worker after one Turnstile check per visit, and signed with a key
+derived from the Turnstile secret, so this function checks it without calling Cloudflare.
 
 Only the standard library and boto3 are used, and boto3 ships with the Lambda Python runtime,
 so the function deploys without a build step.
@@ -10,13 +13,13 @@ so the function deploys without a build step.
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import hmac
 import json
 import os
 import re
 import time
-import urllib.parse
-import urllib.request
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -24,7 +27,8 @@ from zoneinfo import ZoneInfo
 
 LIMITS = {"name": 100, "email": 254, "message": 4000}
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+PASS_KEY_LABEL = b"portfolio-visit-pass-v1"
+PASS_TTL_SECONDS = 12 * 60 * 60
 LOCAL_TIME = ZoneInfo("Australia/Brisbane")
 
 _cold = True
@@ -35,10 +39,11 @@ _secret_cache: dict[str, str] = {}
 class Reject(Exception):
     """A request problem the visitor can fix, returned with a plain-English message."""
 
-    def __init__(self, status: int, message: str) -> None:
+    def __init__(self, status: int, message: str, code: str | None = None) -> None:
         super().__init__(message)
         self.status = status
         self.message = message
+        self.code = code
 
 
 def client(name: str) -> Any:
@@ -117,29 +122,28 @@ def clean(data: dict[str, Any]) -> dict[str, str]:
     return fields
 
 
-def verify_turnstile(token: str, ip: str | None) -> dict[str, Any]:
-    form = {"secret": turnstile_secret(), "response": token, "idempotency_key": str(uuid.uuid4())}
-    if ip:
-        form["remoteip"] = ip
-    request = urllib.request.Request(
-        SITEVERIFY_URL,
-        data=urllib.parse.urlencode(form).encode(),
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=5) as reply:  # noqa: S310 - fixed https URL
-        return json.loads(reply.read())
+def pass_is_valid(value: Any, secret: str, now: int) -> bool:
+    """Checks a visit pass: v1.<expiry>.<nonce>.<signature>, signed as in workers/edge/src/pass.ts."""
+    if not isinstance(value, str) or len(value) > 200:
+        return False
+    parts = value.split(".")
+    if len(parts) != 4 or parts[0] != "v1" or not parts[1].isdigit():
+        return False
+    expires_at = int(parts[1])
+    if expires_at <= now or expires_at > now + PASS_TTL_SECONDS + 60:
+        return False
+    key = hmac.new(secret.encode(), PASS_KEY_LABEL, hashlib.sha256).digest()
+    expected = hmac.new(key, ".".join(parts[:3]).encode(), hashlib.sha256).digest()
+    encoded = base64.urlsafe_b64encode(expected).rstrip(b"=").decode()
+    return hmac.compare_digest(encoded, parts[3])
 
 
-def check_turnstile(token: Any, ip: str | None) -> None:
-    if not isinstance(token, str) or not token or len(token) > 2048:
-        raise Reject(403, "The security check is missing. Please refresh the page and try again.")
-    result = verify_turnstile(token, ip)
-    if not result.get("success"):
-        log("turnstile_failed", codes=result.get("error-codes", []))
-        raise Reject(403, "The security check failed. Please refresh the page and try again.")
-    if result.get("action") not in (None, "contact"):
-        raise Reject(403, "The security check failed. Please refresh the page and try again.")
+def check_pass(value: Any, now: int) -> None:
+    if not isinstance(value, str) or not value:
+        raise Reject(403, "This browser has not been checked yet. Please refresh the page and try again.", "pass_required")
+    if not pass_is_valid(value, turnstile_secret(), now):
+        log("pass_invalid")
+        raise Reject(403, "The visit check has expired. Please try again.", "pass_invalid")
 
 
 def enforce_rate_limit(ip: str | None, now: int) -> None:
@@ -217,7 +221,7 @@ def handle_post(event: dict[str, Any], now: int) -> dict[str, Any]:
 
     fields = clean(data)
     ip = (event.get("requestContext") or {}).get("http", {}).get("sourceIp")
-    check_turnstile(data.get("token"), ip)
+    check_pass(data.get("pass"), now)
     enforce_rate_limit(ip, now)
     message_id = store_and_send(fields, now)
     log("sent", id=message_id)
@@ -238,7 +242,8 @@ def handler(event: dict[str, Any], context: Any = None) -> dict[str, Any]:
         return handle_post(event, int(time.time()))
     except Reject as reject:
         log("rejected", status=reject.status)
-        return response(reject.status, {"error": reject.message})
+        body = {"error": reject.message, **({"code": reject.code} if reject.code else {})}
+        return response(reject.status, body)
     except Exception as error:  # noqa: BLE001 - the visitor gets a plain message, the log gets the detail
         log("error", kind=type(error).__name__, detail=str(error)[:300])
         return response(500, {"error": "Something went wrong on the server. Please try again later."})

@@ -3,60 +3,31 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { providers, type ProviderId } from '@portfolio/content';
 import { ArchitectureDiagram } from '@/components/architecture-diagram';
-import { Check } from '@/components/icons';
 import { LatencyTest } from '@/components/latency-test';
 import { hostName, ProviderDot, ProviderLabel } from '@/components/provider';
-import { Container, ExternalLink, PageHeader, Section, Tag, cx } from '@/components/ui';
-import { config } from '@/lib/config';
+import { Container, ExternalLink, PageTitle, Section, cx, stagger } from '@/components/ui';
+import { config, passEnabled } from '@/lib/config';
 import { getContent } from '@/lib/content';
-import { formatDate, formatDateTime, timeAgo } from '@/lib/format';
+import { formatDate, timeAgo } from '@/lib/format';
 import { getGithubActivity } from '@/lib/github';
 
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Stack',
-  description:
-    'How this site splits its work across Vercel, Cloudflare, Supabase and AWS, with a live response test and the free tier budget for each platform.',
+  description: 'How this site splits its work across Vercel, Cloudflare, Supabase and AWS, and stays inside every free tier.',
   alternates: { canonical: '/stack' },
 };
 
 const flows: { title: string; providers: ProviderId[]; body: string }[] = [
-  {
-    title: 'Pages',
-    providers: ['vercel'],
-    body: 'Every page is generated ahead of time and served from Vercel’s CDN. A function in Sydney regenerates a page at most once an hour, or straight away when the content changes.',
-  },
-  {
-    title: 'Content',
-    providers: ['supabase', 'vercel'],
-    body: 'Projects and skills live in Postgres. Vercel reads them through the Data API with a read-only key, and a database trigger asks Vercel to rebuild the pages whenever a row changes.',
-  },
-  {
-    title: 'GitHub activity',
-    providers: ['cloudflare'],
-    body: 'A Cron Trigger collects commit counts and the latest commit for each repository every six hours and stores them in KV. Pages read them from the Worker, so GitHub’s rate limits never reach a visitor.',
-  },
-  {
-    title: 'Screenshots',
-    providers: ['cloudflare'],
-    body: 'Images are stored in R2 and served by the Worker with long cache headers. R2 charges nothing for downloads, however often an image is viewed.',
-  },
-  {
-    title: 'AI chat',
-    providers: ['cloudflare', 'supabase'],
-    body: 'The floating assistant streams answers from Cloudflare Workers AI (Gemma 4 26B), grounded in live portfolio content from Supabase and cached GitHub stats. It stays inside the hard-capped 10,000-neuron daily free allowance and falls back to local site search when offline or capped.',
-  },
-  {
-    title: 'Contact form',
-    providers: ['aws', 'cloudflare'],
-    body: 'The browser sends the message straight to a Lambda function in Sydney. It checks the Turnstile token with Cloudflare, saves the message in DynamoDB for 90 days and emails it through SNS.',
-  },
-  {
-    title: 'Keep-alive',
-    providers: ['cloudflare', 'supabase'],
-    body: 'The same Cron Trigger runs a small query against Supabase every six hours, so the free project never reaches its seven-day inactivity pause.',
-  },
+  { title: 'Pages', providers: ['vercel'], body: 'Generated ahead of time and served from Vercel’s CDN, regenerated hourly or when content changes.' },
+  { title: 'Content', providers: ['supabase', 'vercel'], body: 'Projects and skills live in Postgres. A database trigger asks Vercel to rebuild when a row changes.' },
+  { title: 'GitHub activity', providers: ['cloudflare'], body: 'A Cron Trigger caches commit data in KV every six hours, so GitHub’s limits never reach a visitor.' },
+  { title: 'Screenshots', providers: ['cloudflare'], body: 'Stored in R2 and served by the Worker, with no download fees.' },
+  { title: 'Visit check', providers: ['cloudflare'], body: 'One background Turnstile check per visit earns a signed 12-hour pass. Pages stay open to readers and AI agents.' },
+  { title: 'AI chat', providers: ['cloudflare', 'supabase'], body: 'Workers AI answers from live site content, inside a hard-capped daily free allowance.' },
+  { title: 'Contact form', providers: ['aws'], body: 'A Lambda in Sydney checks the visit pass, stores the message in DynamoDB for 90 days and emails it through SNS.' },
+  { title: 'Keep-alive', providers: ['cloudflare', 'supabase'], body: 'A query every six hours keeps the free database from pausing.' },
 ];
 
 const limitOutcome: Record<ProviderId, string> = {
@@ -67,49 +38,34 @@ const limitOutcome: Record<ProviderId, string> = {
 };
 
 const guardrails = [
-  'The AI chat endpoint checks the request origin, applies a hashed-IP burst limit and enforces a daily KV request cap inside Cloudflare’s hard-capped 10,000 free neurons a day. If the limit is reached, the browser switches to local site search.',
-  'The contact function checks the Turnstile token before it writes anything or sends an email, so bots cannot run up usage.',
-  'DynamoDB uses one provisioned read unit and one write unit instead of on-demand capacity. Heavy traffic is throttled rather than billed.',
-  'Messages expire after 90 days and logs after one week, so storage stays tiny.',
-  'An AWS budget emails a warning if the month’s forecast passes US$1, about A$1.50, and CloudWatch alarms report errors and throttling.',
-  'Vercel, Cloudflare and Supabase stop serving rather than billing when a free limit is reached, and the site falls back to bundled content when a platform is unavailable.',
+  'AI chat checks the origin and the visit pass, limits each network to 12 chats in ten minutes and caps the day’s total.',
+  'The contact function checks the visit pass before it writes anything or sends an email.',
+  'DynamoDB runs on one provisioned read and write unit, so heavy traffic is throttled rather than billed.',
+  'Messages expire after 90 days and logs after one week.',
+  'An AWS budget warns if the month’s forecast passes US$1, about A$1.50.',
 ];
 
-function SourceRow({ label, live, value, detail }: { label: string; live: boolean; value: string; detail: string }) {
+function Disclosure({ summary, children, className }: { summary: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className="grid gap-1 px-5 py-4 sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:items-center sm:gap-6">
-      <dt className="font-medium">{label}</dt>
-      <dd className="text-[15px] text-ink-2">
-        <span className="text-ink">{value}</span>
-        <span className="block text-[13px] text-ink-3">{detail}</span>
-      </dd>
-      <dd className="text-[13px]">
-        {live ? (
-          <span className="inline-flex items-center gap-1.5 text-good-text">
-            <Check size={15} className="text-good" /> Live
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5 text-ink-2">
-            <span aria-hidden className="size-2 rounded-full border border-ink-3" /> Fallback
-          </span>
-        )}
-      </dd>
-    </div>
+    <details className={cx('group border-t border-line', className)}>
+      <summary className="flex items-baseline justify-between gap-6 py-4 transition-colors hover:text-ink">
+        {summary}
+        <span aria-hidden className="text-ink-3 transition-transform duration-500 group-open:rotate-45">
+          +
+        </span>
+      </summary>
+      <div className="fade-in pb-6">{children}</div>
+    </details>
   );
 }
 
-function List({ items, className }: { items: string[]; className?: string }) {
+function Status({ live }: { live: boolean }) {
   return (
-    <ul className={cx('list-dash space-y-2 text-[15px] leading-relaxed text-ink-2', className)}>
-      {items.map((item) => (
-        <li key={item}>{item}</li>
-      ))}
-    </ul>
+    <span className={cx('inline-flex items-center gap-1.5 font-sans text-[12px]', live ? 'text-good-text' : 'text-ink-3')}>
+      <span aria-hidden className={cx('size-1.5 rounded-full', live ? 'bg-good' : 'border border-ink-3')} />
+      {live ? 'Live' : 'Fallback'}
+    </span>
   );
-}
-
-function SubHeading({ children }: { children: ReactNode }) {
-  return <h4 className="mb-2.5 text-sm font-medium text-ink">{children}</h4>;
 }
 
 export default async function StackPage() {
@@ -118,164 +74,157 @@ export default async function StackPage() {
   const hosted = content.projects.filter((p) => p.hosting.host !== 'local');
   const local = content.projects.filter((p) => p.hosting.host === 'local');
 
+  const sources = [
+    { label: 'Content', live: source.kind === 'supabase', value: source.kind === 'supabase' ? 'Supabase Postgres' : 'Bundled copy' },
+    {
+      label: 'GitHub activity',
+      live: github.source === 'edge',
+      value: github.source === 'edge' ? `Worker cache, ${timeAgo(github.refreshedAt)}` : `Snapshot, ${formatDate(github.refreshedAt)}`,
+    },
+    { label: 'Screenshots', live: mediaLive, value: mediaLive ? 'Cloudflare R2' : 'Bundled files' },
+    { label: 'AI chat', live: Boolean(config.edgeUrl), value: config.edgeUrl ? 'Cloudflare Workers AI' : 'Local site search' },
+    { label: 'Visit check', live: passEnabled, value: passEnabled ? 'Cloudflare Turnstile' : 'Not connected' },
+    { label: 'Contact form', live: Boolean(config.contactUrl && passEnabled), value: config.contactUrl ? 'AWS Lambda, Sydney' : 'Not connected' },
+  ];
+
   return (
-    <Container>
-      <PageHeader title="Stack" />
+    <Container wide className="pt-20 sm:pt-28">
+      <PageTitle className="max-w-[40rem]">How this site runs.</PageTitle>
+
+      <ul className="rise mt-14 grid grid-cols-2 gap-y-6 border-y border-line py-6 sm:grid-cols-4" style={stagger(2)}>
+        {providers.map((provider) => (
+          <li key={provider.id}>
+            <Link href={`#${provider.id}`} className="group block">
+              <span className="flex items-center gap-2 text-[17px]">
+                <ProviderDot id={provider.id} className="transition-transform duration-500 group-hover:scale-150" />
+                {provider.name}
+              </span>
+              <span className="mt-1 block pr-4 pl-[18px] text-[14px] leading-snug text-ink-3">{provider.role}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <Section id="architecture" title="Architecture">
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface p-4 sm:p-6">
+        <div className="-mx-6 overflow-x-auto px-6 sm:mx-0 sm:px-0">
           <div className="min-w-[760px]">
             <ArchitectureDiagram />
           </div>
         </div>
-        <ul className="mt-8 grid gap-x-10 gap-y-6 sm:grid-cols-2">
-          {flows.map((flow) => (
-            <li key={flow.title}>
-              <h3 className="flex items-center gap-2 font-medium">
+        <dl className="mt-10 grid gap-x-12 sm:grid-cols-2">
+          {flows.map((flow, i) => (
+            <div key={flow.title} data-reveal style={stagger(i % 2)} className="border-t border-line py-4">
+              <dt className="flex items-center gap-2 text-[17px]">
                 <span className="flex items-center gap-1" aria-hidden>
                   {flow.providers.map((id) => (
-                    <ProviderDot key={id} id={id} />
+                    <ProviderDot key={id} id={id} className="size-2" />
                   ))}
                 </span>
                 {flow.title}
                 <span className="sr-only">, using {flow.providers.map((id) => hostName[id]).join(' and ')}</span>
-              </h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-pretty text-ink-2">{flow.body}</p>
-            </li>
+              </dt>
+              <dd className="mt-1 text-[15px] leading-relaxed text-pretty text-ink-2">{flow.body}</dd>
+            </div>
           ))}
-        </ul>
-      </Section>
-
-      <Section id="latency" title="Live response test" className="border-t border-line">
-        <p className="mb-6 max-w-3xl text-[15px] leading-relaxed text-pretty text-ink-2">
-          Your browser sends one request to each platform to open a connection, then five more. Each bar shows the typical
-          time of those five. Cloudflare answers from the data centre nearest to you, while the other three answer from
-          Sydney, so their times grow with your distance from Sydney. Hover over a bar for the first request, which includes
-          setting up the connection and any cold start.
-        </p>
-        <LatencyTest />
-      </Section>
-
-      <Section id="sources" title="Where this page’s data came from" className="border-t border-line">
-        <dl className="divide-y divide-line rounded-xl border border-line bg-surface">
-          <SourceRow
-            label="Content"
-            live={source.kind === 'supabase'}
-            value={source.kind === 'supabase' ? 'Supabase Postgres' : 'Copy bundled with the site'}
-            detail={`${source.note} Generated ${formatDateTime(source.generatedAt)}.`}
-          />
-          <SourceRow
-            label="GitHub activity"
-            live={github.source === 'edge'}
-            value={github.source === 'edge' ? 'Cloudflare Worker and KV' : 'Snapshot bundled with the site'}
-            detail={
-              github.source === 'edge'
-                ? `Refreshed from GitHub ${timeAgo(github.refreshedAt)}.`
-                : `Taken ${formatDate(github.refreshedAt)}.`
-            }
-          />
-          <SourceRow
-            label="Screenshots"
-            live={mediaLive}
-            value={mediaLive ? 'Cloudflare R2 through the Worker' : 'Files bundled with the site'}
-            detail={mediaLive ? 'Copied from the site on first request, then served with no egress fees.' : 'Served by Vercel until the Worker is connected.'}
-          />
-          <SourceRow
-            label="AI chat"
-            live={Boolean(config.edgeUrl)}
-            value={config.edgeUrl ? 'Cloudflare Workers AI' : 'Local site search'}
-            detail={
-              config.edgeUrl
-                ? 'Streams grounded replies from the edge Worker inside the 10,000-neuron daily free cap.'
-                : 'Answers directly in the browser from bundled site data until the Worker is connected.'
-            }
-          />
-          <SourceRow
-            label="Contact form"
-            live={Boolean(config.contactUrl && config.turnstileSiteKey)}
-            value={config.contactUrl ? 'AWS Lambda in Sydney' : 'Not connected'}
-            detail={config.contactUrl ? 'Checked by Turnstile, stored in DynamoDB, sent by SNS.' : 'The form is turned off until the AWS stack is deployed.'}
-          />
         </dl>
       </Section>
 
-      <Section id="platforms" title="Platforms" className="border-t border-line">
-        <div className="space-y-6">
+      <Section id="latency" title="Live response test">
+        <LatencyTest />
+      </Section>
+
+      <Section id="sources" title="This page’s data">
+        <dl className="grid gap-x-12 sm:grid-cols-2">
+          {sources.map((row) => (
+            <div key={row.label} className="flex items-baseline justify-between gap-4 border-t border-line py-3.5">
+              <dt className="text-[16px]">{row.label}</dt>
+              <dd className="flex items-baseline gap-3 text-right text-[15px] text-ink-2">
+                {row.value}
+                <Status live={row.live} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section id="platforms" title="Platforms">
+        <div className="border-b border-line">
           {providers.map((provider) => (
-            <article key={provider.id} id={provider.id} className="scroll-mt-20 rounded-xl border border-line bg-surface">
-              <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-4 sm:px-6">
-                <div>
-                  <h3 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-                    <ProviderDot id={provider.id} className="size-3" />
+            <Disclosure
+              key={provider.id}
+              summary={
+                <span id={provider.id} className="flex flex-1 scroll-mt-20 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <span className="flex items-center gap-2.5 text-[20px]">
+                    <ProviderDot id={provider.id} />
                     {provider.name}
-                  </h3>
-                  <p className="mt-1 text-[15px] text-ink-2">{provider.role}</p>
-                </div>
-                <p className="text-sm text-ink-3">{provider.region}</p>
-              </header>
-              <div className="grid gap-8 px-5 py-5 sm:px-6 md:grid-cols-2">
+                  </span>
+                  <span className="font-sans text-[13px] text-ink-3">{provider.region}</span>
+                </span>
+              }
+            >
+              <div className="grid gap-8 text-[15px] leading-relaxed text-ink-2 md:grid-cols-2">
                 <div>
-                  <SubHeading>Strengths</SubHeading>
-                  <List items={provider.strengths} />
-                </div>
-                <div>
-                  <SubHeading>Weaknesses</SubHeading>
-                  <List items={provider.weaknesses} />
-                </div>
-              </div>
-              <div className="grid gap-6 border-t border-line px-5 py-5 sm:px-6 md:grid-cols-2">
-                <div>
-                  <SubHeading>Services used</SubHeading>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {provider.services.map((service) => (
-                      <li key={service}>
-                        <Tag>{service}</Tag>
-                      </li>
+                  <h3 className="mb-2 text-[14px] text-ink-3">Strengths</h3>
+                  <ul className="list-dash space-y-1.5">
+                    {provider.strengths.map((item) => (
+                      <li key={item}>{item}</li>
                     ))}
                   </ul>
                 </div>
                 <div>
-                  <SubHeading>At the free limit</SubHeading>
-                  <p className="text-[15px] leading-relaxed text-ink-2">{provider.atTheLimit}</p>
+                  <h3 className="mb-2 text-[14px] text-ink-3">Weaknesses</h3>
+                  <ul className="list-dash space-y-1.5">
+                    {provider.weaknesses.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="mb-2 text-[14px] text-ink-3">Services</h3>
+                  <p>{provider.services.join(', ')}</p>
+                </div>
+                <div>
+                  <h3 className="mb-2 text-[14px] text-ink-3">At the free limit</h3>
+                  <p>{provider.atTheLimit}</p>
                 </div>
               </div>
-            </article>
+            </Disclosure>
           ))}
         </div>
       </Section>
 
-      <Section id="free-tier" title="Free tier budget" className="border-t border-line">
-        <dl className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          {providers.map((provider) => (
-            <div key={provider.id} className="bg-surface px-5 py-4">
-              <dt className="text-sm text-ink-2">
-                <ProviderLabel id={provider.id} />
+      <Section id="free-tier" title="Free tier budget">
+        <dl className="grid grid-cols-2 gap-y-8 sm:grid-cols-4">
+          {providers.map((provider, i) => (
+            <div key={provider.id} data-reveal style={stagger(i)} className="flex flex-col-reverse">
+              <dt className="mt-2 text-[14px] leading-snug text-ink-3">
+                <ProviderLabel id={provider.id} className="text-ink-2" />
+                <span className="mt-0.5 block pl-[18px] font-sans text-[12px]">{limitOutcome[provider.id]}</span>
               </dt>
-              <dd className="mt-2 text-xl font-semibold tracking-tight">A$0 a month</dd>
-              <dd className="mt-1 text-[13px] text-ink-3">At the limit: {limitOutcome[provider.id].toLowerCase()}</dd>
+              <dd className="text-[2.2rem] leading-none tracking-[-0.02em]">A$0</dd>
             </div>
           ))}
         </dl>
 
-        <div className="mt-8 overflow-x-auto rounded-xl border border-line bg-surface">
+        <div className="mt-12 overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-[15px]">
-            <caption className="px-5 pt-4 pb-1 text-left text-sm text-ink-3">
-              Expected use assumes about 2,000 visits a month. Allowances were checked in December 2026.
+            <caption className="pb-3 text-left font-sans text-[12px] text-ink-3">
+              Expected use assumes about 2,000 visits a month. Allowances checked December 2026.
             </caption>
             <thead>
-              <tr className="border-b border-line text-sm text-ink-2">
-                <th scope="col" className="px-5 py-3 font-medium">Resource</th>
-                <th scope="col" className="px-5 py-3 font-medium">Free allowance</th>
-                <th scope="col" className="px-5 py-3 font-medium">Expected use</th>
+              <tr className="border-b border-line-strong font-sans text-[12px] text-ink-3">
+                <th scope="col" className="py-2 pr-4 font-normal">Resource</th>
+                <th scope="col" className="py-2 pr-4 font-normal">Free allowance</th>
+                <th scope="col" className="py-2 font-normal">Expected use</th>
               </tr>
             </thead>
             {providers.map((provider) => (
-              <tbody key={provider.id} className="border-b border-line last:border-b-0">
+              <tbody key={provider.id}>
                 <tr>
-                  <th scope="rowgroup" colSpan={3} className="bg-sunken/60 px-5 py-2 text-sm font-medium">
+                  <th scope="rowgroup" colSpan={3} className="pt-6 pb-2 font-normal">
                     <span className="flex items-center justify-between gap-4">
                       <ProviderLabel id={provider.id} />
-                      <ExternalLink href={provider.docsUrl} className="text-[13px] font-normal text-ink-2">
+                      <ExternalLink href={provider.docsUrl} className="font-sans text-[12px] text-ink-3 hover:text-ink">
                         Pricing
                       </ExternalLink>
                     </span>
@@ -283,9 +232,9 @@ export default async function StackPage() {
                 </tr>
                 {provider.limits.map((limit) => (
                   <tr key={limit.resource} className="border-t border-line">
-                    <th scope="row" className="px-5 py-2.5 font-normal">{limit.resource}</th>
-                    <td className="px-5 py-2.5 text-ink-2">{limit.allowance}</td>
-                    <td className="px-5 py-2.5 text-ink-2">{limit.expectedUse}</td>
+                    <th scope="row" className="py-2.5 pr-4 font-normal">{limit.resource}</th>
+                    <td className="py-2.5 pr-4 text-ink-2">{limit.allowance}</td>
+                    <td className="py-2.5 text-ink-2">{limit.expectedUse}</td>
                   </tr>
                 ))}
               </tbody>
@@ -293,40 +242,41 @@ export default async function StackPage() {
           </table>
         </div>
 
-        <h3 className="mt-10 mb-3 font-medium">Guardrails</h3>
-        <List items={guardrails} className="max-w-3xl" />
+        <h3 className="mt-14 mb-4 text-[15px] text-ink-3">Guardrails</h3>
+        <ul className="list-dash max-w-[40rem] space-y-2 text-[16px] leading-relaxed text-ink-2">
+          {guardrails.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
       </Section>
 
-      <Section id="projects" title="Where each project runs" className="border-t border-line">
-        <p className="mb-6 max-w-3xl text-[15px] leading-relaxed text-pretty text-ink-2">
-          {hosted.length} of {content.projects.length} projects are hosted. The rest run locally by design, and each one
-          lists the platform that would suit a hosted version.
-        </p>
-        <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+      <Section id="projects" title="Where each project runs">
+        <div className="border-b border-line">
           {[...hosted, ...local].map((project) => (
-            <li key={project.slug} className="grid gap-2 px-5 py-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-8 sm:px-6">
-              <div>
-                <Link href={`/projects/${project.slug}`} className="font-medium hover:underline">
-                  {project.title}
-                </Link>
-                <p className="mt-1 text-sm">
-                  <ProviderLabel id={project.hosting.host} className="text-ink-2" />
-                </p>
-              </div>
-              <div className="text-[15px] leading-relaxed text-ink-2">
+            <Disclosure
+              key={project.slug}
+              summary={
+                <span className="flex flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                  <span className="text-[18px]">{project.title}</span>
+                  <ProviderLabel id={project.hosting.host} className="font-sans text-[13px] text-ink-3" />
+                </span>
+              }
+            >
+              <div className="max-w-[40rem] space-y-3 text-[15px] leading-relaxed text-ink-2">
                 <p>{project.hosting.rationale}</p>
                 {project.hosting.suggested ? (
-                  <p className="mt-2">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-                      If hosted: <ProviderLabel id={project.hosting.suggested.host} />
-                    </span>{' '}
+                  <p>
+                    <span className="text-ink">If hosted, {hostName[project.hosting.suggested.host]}.</span>{' '}
                     {project.hosting.suggested.rationale}
                   </p>
                 ) : null}
+                <Link href={`/projects/${project.slug}`} className="link-under inline-block text-ink">
+                  View project
+                </Link>
               </div>
-            </li>
+            </Disclosure>
           ))}
-        </ul>
+        </div>
       </Section>
     </Container>
   );

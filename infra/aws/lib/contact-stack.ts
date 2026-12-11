@@ -66,7 +66,7 @@ export class ContactStack extends Stack {
     });
 
     const fn = new lambda.Function(this, 'ContactFunction', {
-      description: 'Portfolio contact form: Turnstile check, DynamoDB and SNS',
+      description: 'Portfolio contact form: visit pass check, DynamoDB and SNS',
       runtime: lambda.Runtime.PYTHON_3_14,
       architecture: lambda.Architecture.ARM_64,
       handler: 'handler.handler',
