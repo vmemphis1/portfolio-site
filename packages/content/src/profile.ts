@@ -4,13 +4,12 @@ export const profile: Profile = {
   name: 'Vahid Teunisse',
   role: 'Software developer',
   location: 'Brisbane, Australia',
-  education: 'The University of Queensland',
-  headline: ['I build data tools for finance and research.', 'Forecasting studies, trading simulations and web apps.'],
+  education: 'BE (Hons I) Software Engineering & BCom Finance, UQ',
+  headline: ['Software engineer', 'building solutions to complex problems.'],
   intro:
-    'I build data tools for finance and research, from forecasting studies and trading simulations to web apps that run on serverless platforms.',
+    'Brisbane-based engineer working across full-stack software, machine learning, and finance-focused on turning complex problems into fast, reliable products.',
   about: [
-    'My projects start with a question and end with evidence. I write the tests that prove a model cannot see the future, keep an untouched hold-out until the end, and report the result even when the simple baseline wins.',
-    'On the web side I ship small, fast apps on serverless platforms and keep them inside free tiers. This site is an example: each part runs on the platform that suits it best.',
+    'I studied Software Engineering (First Class Honours) and Finance at the University of Queensland. Most of my work sits where software engineering, applied AI, and data meet – from backend pipelines and PyTorch models to clean web interfaces.', 'I prefer shipping real systems over side decks: writing solid Python and TypeScript, wirign up PostgreSQL, AWS, and Cloudflare, and sweating the details that make software feel effortless.'
   ],
   stack: ['Python', 'TypeScript', 'SQL', 'PyTorch', 'React and Next.js', 'Cloudflare', 'AWS', 'PostgreSQL'],
   links: [{ label: 'GitHub', href: 'https://github.com/vmemphis1' }],

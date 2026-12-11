@@ -11,7 +11,6 @@ export function SiteFooter() {
           © {new Date().getFullYear()} {profile.name}
         </p>
         <p className="sm:text-right">
-          Built with Next.js, Cloudflare and AWS ·{' '}
           <Link href="/stack" className="link-under transition-colors hover:text-ink">
             Colophon
           </Link>
