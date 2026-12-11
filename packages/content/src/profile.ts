@@ -4,8 +4,8 @@ export const profile: Profile = {
   name: 'Vahid Teunisse',
   role: 'Software developer',
   location: 'Brisbane, Australia',
-  education: 'BE (Hons I) Software Engineering & BCom Finance, UQ',
-  headline: ['Full-stack software engineer', 'building solutions to complex problems.'],
+  education: 'BE (Hons I) Software Engineering & BCom Finance',
+  headline: ['Full-stack software engineer', 'building solutions to complex problems in AI and finance.'],
   intro:
     'Brisbane-based engineer working across full-stack software, machine learning, and finance-focused on turning complex problems into fast, reliable products.',
   about: [
