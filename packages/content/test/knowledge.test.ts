@@ -92,7 +92,7 @@ describe('answerLocally', () => {
     });
     expect(who).toContain('Vahid Teunisse');
     expect(who).toContain('Brisbane, Australia');
-    expect(who).toContain('The University of Queensland');
+    expect(who).toContain(localContent.profile.education!);
 
     const project = answerLocally({
       content: localContent,

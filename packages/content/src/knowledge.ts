@@ -473,7 +473,7 @@ export function answerLocally(options: PromptOptions): string {
     return [
       `**${profile.name}** is a ${profile.role.toLowerCase()} based in ${profile.location}${profile.education ? ` (${profile.education})` : ''}.`,
       profile.intro,
-      profile.about[0],
+      ...profile.about,
       `See [Projects](/projects) for his work or [Contact](/contact) to get in touch.`,
     ].join('\n\n');
   }

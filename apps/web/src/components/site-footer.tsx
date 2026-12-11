@@ -9,9 +9,6 @@ export function SiteFooter() {
         <p>
           © {new Date().getFullYear()} {profile.name}
         </p>
-        <p className="sm:text-right">
-          Built with Next.js, Cloudflare and AWS
-        </p>
         </div>
       </Container>
     </footer>
