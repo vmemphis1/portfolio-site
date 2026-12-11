@@ -50,7 +50,11 @@ export default async function HomePage() {
       </Section>
 
       <Section id="about" title="About">
-        <p className="text-[19px] leading-[1.65] text-pretty">{profile.about[0]}</p>
+        {profile.about.map((paragraph, i) => (
+          <p key={i} className={`text-[19px] leading-[1.65] text-pretty${i > 0 ? ' mt-5' : ''}`}>
+            {paragraph}
+          </p>
+        ))}
         <p className="mt-6 text-[16px] leading-relaxed text-ink-2">{profile.stack.join(', ')}.</p>
       </Section>
 
