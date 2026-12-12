@@ -5,6 +5,7 @@ import { repoUrl, type MediaItem, type ProjectStatus } from '@portfolio/content'
 import { CountUp } from '@/components/motion';
 import { MULTI_CLOUD_SLUG, MultiCloudDetails } from '@/components/multi-cloud-details';
 import { Container, ExternalLink, PageTitle, stagger } from '@/components/ui';
+import { ZoomImage } from '@/components/zoom-image';
 import { getContent, getProject } from '@/lib/content';
 import { mediaUrl } from '@/lib/media';
 import { softLabel, splitLead } from '@/lib/work';
@@ -41,18 +42,7 @@ function Figure({ item }: { item: MediaItem }) {
   // Tall screenshots, such as phone views, would fill the screen at full column width.
   return (
     <figure data-reveal className={item.height > item.width ? 'max-w-[22rem]' : undefined}>
-      <a href={src} target="_blank" rel="noopener noreferrer" className="group block overflow-hidden border border-line bg-surface" aria-label={`Open full size: ${item.alt}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- served from R2 through the Worker, sized at upload time */}
-        <img
-          src={src}
-          alt={item.alt}
-          width={item.width}
-          height={item.height}
-          loading="lazy"
-          decoding="async"
-          className="h-auto w-full transition-transform duration-[1.2s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.015]"
-        />
-      </a>
+      <ZoomImage src={src} alt={item.alt} width={item.width} height={item.height} />
       {item.caption ? <figcaption className="mt-3 text-[15px] leading-snug text-ink-3">{item.caption}</figcaption> : null}
     </figure>
   );
