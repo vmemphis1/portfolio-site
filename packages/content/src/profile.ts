@@ -5,7 +5,7 @@ export const profile: Profile = {
   role: 'Software developer',
   location: 'Brisbane, Australia',
   education: 'BE (Hons I) Software Engineering & BCom Finance',
-  headline: ['Full-stack software engineer', 'building solutions to complex problems in finance.'],
+  headline: ['Full-stack software engineer', 'building solutions to complex problems.'],
   intro:
     'Brisbane-based engineer working across full-stack software, machine learning, and finance-focused on turning complex problems into fast, reliable products.',
   about: [
