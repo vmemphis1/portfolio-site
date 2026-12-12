@@ -37,8 +37,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 function Figure({ item }: { item: MediaItem }) {
   const src = mediaUrl(item.src);
+  // Tall screenshots, such as phone views, would fill the screen at full column width.
   return (
-    <figure data-reveal>
+    <figure data-reveal className={item.height > item.width ? 'max-w-[22rem]' : undefined}>
       <a href={src} target="_blank" rel="noopener noreferrer" className="group block overflow-hidden border border-line bg-surface" aria-label={`Open full size: ${item.alt}`}>
         {/* eslint-disable-next-line @next/next/no-img-element -- served from R2 through the Worker, sized at upload time */}
         <img
@@ -66,7 +67,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const previous = index > 0 ? projects[index - 1] : null;
   const next = index < projects.length - 1 ? projects[index + 1] : null;
   const code = repoUrl(project);
-  const lead = project.media[0];
 
   return (
     <Container className="pt-14 sm:pt-20">
@@ -143,9 +143,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         </ol>
       </section>
 
-      {lead ? (
-        <div className="mt-16">
-          <Figure item={lead} />
+      {project.media.length > 0 ? (
+        <div className="mt-16 space-y-12">
+          {project.media.map((item) => (
+            <Figure key={item.src} item={item} />
+          ))}
         </div>
       ) : null}
 
