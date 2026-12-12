@@ -2,6 +2,7 @@
   "app": "npx tsx bin/app.ts",
   "watch": { "include": ["bin/**", "lib/**", "lambda/contact/**"] },
   "context": {
+    "allowedOrigins": "https://vahidteunisse.com,https://www.vahidteunisse.com,http://localhost:3000",
     "@aws-cdk/aws-lambda:recognizeLayerVersion": true,
     "@aws-cdk/core:checkSecretUsage": true,
     "@aws-cdk/core:target-partitions": ["aws"],

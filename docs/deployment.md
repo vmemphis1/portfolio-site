@@ -156,6 +156,27 @@ Add these environment variables in the Vercel project, then redeploy. Values tha
 - Editing a project title in the Supabase table editor changes the site within a few seconds.
 - A test message from the **Contact** page arrives by email.
 
+## Moving to a custom domain
+
+The site address is stored in five places. Update all of them when the domain changes, or the chat and
+contact form stop working on the new address.
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| Vercel | `NEXT_PUBLIC_SITE_URL`, then redeploy | The address search engines should index |
+| Cloudflare Turnstile | Widget hostnames | Each hostname visitors can use |
+| Worker `wrangler.jsonc` | `ALLOWED_ORIGINS` and `SITE_URL`, then deploy | Each address visitors can use, and the one that serves the site directly |
+| AWS | `allowedOrigins` in `infra/aws/cdk.json`, then deploy | Each address visitors can use |
+| Supabase Vault | `site_url` | The address that serves the site directly |
+
+`SITE_URL` and `site_url` carry a refresh token, which is dropped when a request is redirected to another
+host. Use the domain that Vercel serves the site on, not one that redirects to it. To change the Vault
+value:
+
+```sql
+select vault.update_secret((select id from vault.secrets where name = 'site_url'), 'https://example.com');
+```
+
 ## Free tier guardrails
 
 Allowances were checked in December 2026. Expected use assumes about 2,000 visits a month.
@@ -193,7 +214,7 @@ plan, where the always-free allowances above still apply.
 - **GitHub activity never updates.** Run `npx wrangler tail` in `workers/edge` and wait for the next cron
   run at 17 minutes past every sixth hour UTC. A missing or expired `GITHUB_TOKEN` is the usual cause.
 - **The contact form says it only accepts messages from the portfolio site.** Add the exact origin to
-  `allowedOrigins` and deploy the CDK stack again.
+  `allowedOrigins` in `infra/aws/cdk.json` and deploy the CDK stack again.
 - **The contact form says this browser could not be checked.** Add the site's hostname to the Turnstile
   widget, and make sure `NEXT_PUBLIC_EDGE_URL` points at the Worker.
 - **Visit passes are refused.** The Worker's `TURNSTILE_SECRET`, the AWS parameter and the site key Vercel uses
