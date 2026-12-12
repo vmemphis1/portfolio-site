@@ -28,7 +28,7 @@
     // The deployed site. The Worker calls its /api/revalidate after a refresh and copies new
     // screenshots from its /media folder into R2. Leave empty to skip both. Use the domain that serves
     // the site directly, because the refresh token is dropped when a request is redirected to another host.
-    "SITE_URL": "https://www.vahidteunisse.com",
+    "SITE_URL": "https://vahidteunisse.com",
     // Supabase project URL and publishable key, used for the keep-alive query and live AI chat
     // grounding. Both are public values that the site also sends to browsers. Leave empty to skip.
     "SUPABASE_URL": "https://suicvnvdxiwruxadnmrs.supabase.co",
