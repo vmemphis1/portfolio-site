@@ -90,6 +90,9 @@ const CONTACT_TERMS = /\b(contact|email|reach|hire|message|get in touch|linkedin
  */
 const DIRECT_CONTACT_TERMS = /\b(contact|hire|get in touch|reach out)\b/;
 
+/** The project page that explains this site's own architecture, platforms and free tier budget. */
+const STACK_PROJECT = 'multi-cloud-portfolio';
+
 const STACK_TERMS = [
   'stack', 'architecture', 'platform', 'platforms', 'host', 'hosted', 'hosting', 'deploy', 'deployed',
   'vercel', 'cloudflare', 'supabase', 'aws', 'lambda', 'dynamodb', 'sns', 'cdk', 'turnstile', 'r2', 'kv',
@@ -244,7 +247,9 @@ export function retrieveKnowledge(options: PromptOptions): RetrievedKnowledge {
         ? [currentProject, ...content.projects.filter((p) => p.featured && p.slug !== currentProject.slug).slice(0, 2)]
         : content.projects.filter((p) => p.featured).slice(0, 3);
 
-  const includeStack = STACK_TERMS.some((term) => (term.includes(' ') ? combinedClean.includes(term) : tokens.includes(term)));
+  const includeStack =
+    currentProject?.slug === STACK_PROJECT ||
+    STACK_TERMS.some((term) => (term.includes(' ') ? combinedClean.includes(term) : tokens.includes(term)));
 
   const matchedSkills = content.skills
     .map((skill) => {
@@ -434,7 +439,7 @@ export function answerLocally(options: PromptOptions): string {
   if (!q || /^(hi|hello|hey|gday|help|what can you (do|answer))\b/.test(q)) {
     return [
       `I can answer questions about **${profile.name}** using the information on this site — his background, all ${content.projects.length} projects, technical skills, and how the site runs at A$0 a month across four cloud platforms.`,
-      `Try asking about a specific project like [Kindred](/projects/kindred) or [carrybot](/projects/carrybot), his Python or cloud experience, or how this site runs.`,
+      `Try asking about a specific project like [Kindred](/projects/kindred) or [carrybot](/projects/carrybot), his Python or cloud experience, or [how this site runs](/projects/${STACK_PROJECT}).`,
     ].join('\n\n');
   }
 
@@ -537,13 +542,13 @@ export function answerLocally(options: PromptOptions): string {
         `**${namedProvider.name}** (${namedProvider.region}) — ${namedProvider.role}.`,
         `Services used: ${namedProvider.services.join(', ')}.`,
         limits,
-        `**At the free limit:** ${namedProvider.atTheLimit}`,
+        `**At the free limit:** ${namedProvider.atTheLimit} See [Multi-cloud portfolio](/projects/${STACK_PROJECT}#${namedProvider.id}) for the full breakdown.`,
       ].join('\n\n');
     }
     return [
       `This portfolio runs at **A$0 a month** across four free tiers:`,
-      providers.map((p) => `- **${p.name}:** ${p.role}.`).join('\n'),
-      `This chat assistant itself uses Cloudflare Workers AI (hard-capped at 10,000 free neurons a day) with a local browser fallback when offline or over quota.`,
+      providers.map((p) => `- **[${p.name}](/projects/${STACK_PROJECT}#${p.id}):** ${p.role}.`).join('\n'),
+      `This chat assistant itself uses Cloudflare Workers AI (hard-capped at 10,000 free neurons a day) with a local browser fallback when offline or over quota. See [Multi-cloud portfolio](/projects/${STACK_PROJECT}#architecture) for the full architecture and free tier budget.`,
     ].join('\n\n');
   }
 
@@ -608,5 +613,5 @@ export function answerLocally(options: PromptOptions): string {
     return parts.filter(Boolean).join('\n\n');
   }
 
-  return `I couldn’t find information about that on Vahid’s portfolio site. You can browse all projects on [Projects](/projects) or message Vahid directly via [Contact](/contact).`;
+  return `I couldn’t find information about that on Vahid’s portfolio site. You can browse all projects on [Projects](/projects), see how the site runs on [Multi-cloud portfolio](/projects/${STACK_PROJECT}), or message Vahid directly via [Contact](/contact).`;
 }

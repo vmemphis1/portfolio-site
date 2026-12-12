@@ -39,6 +39,9 @@ const MAX_INPUT_CHARS = 600;
 export function starterPromptsFor(pathname: string, knowledge: ChatKnowledge): string[] {
   const match = pathname.match(/^\/projects\/([a-z0-9-]+)/i);
   const project = match?.[1] ? knowledge.content.projects.find((p) => p.slug === match[1]) : null;
+  if (project?.slug === 'multi-cloud-portfolio') {
+    return ['How does this site stay at A$0 a month?', 'Why AWS for the contact form?', 'What happens when a free tier runs out?'];
+  }
   if (project) {
     return [`What did ${project.title} find?`, `What was ${project.title} built with?`, 'What else has Vahid built?'];
   }

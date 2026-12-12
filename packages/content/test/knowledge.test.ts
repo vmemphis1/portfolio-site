@@ -53,6 +53,22 @@ describe('retrieveKnowledge', () => {
     });
     expect(result.includeStack).toBe(true);
   });
+
+  it('includes stack details on the multi-cloud portfolio page, which explains the stack', () => {
+    const onPage = retrieveKnowledge({
+      content: localContent,
+      currentPath: '/projects/multi-cloud-portfolio',
+      messages: [{ role: 'user', content: 'What was learned here?' }],
+    });
+    expect(onPage.includeStack).toBe(true);
+
+    const elsewhere = retrieveKnowledge({
+      content: localContent,
+      currentPath: '/projects/kindred',
+      messages: [{ role: 'user', content: 'What was learned here?' }],
+    });
+    expect(elsewhere.includeStack).toBe(false);
+  });
 });
 
 describe('buildSystemPrompt', () => {

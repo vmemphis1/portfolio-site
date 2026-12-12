@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { repoUrl, type MediaItem, type ProjectStatus } from '@portfolio/content';
 import { CountUp } from '@/components/motion';
+import { MULTI_CLOUD_SLUG, MultiCloudDetails } from '@/components/multi-cloud-details';
 import { Container, ExternalLink, PageTitle, stagger } from '@/components/ui';
 import { getContent, getProject } from '@/lib/content';
 import { mediaUrl } from '@/lib/media';
@@ -142,6 +143,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
           })}
         </ol>
       </section>
+
+      {project.slug === MULTI_CLOUD_SLUG ? <MultiCloudDetails projects={projects} /> : null}
 
       {project.media.length > 0 ? (
         <div className="mt-16 space-y-12">

@@ -415,7 +415,7 @@ export const projects: Project[] = [
   {
     slug: 'multi-cloud-portfolio',
     title: 'Multi-cloud portfolio',
-    tagline: 'A multi-cloud portfolio spread across four platforms.',
+    tagline: 'This website itself, spread across four cloud platforms.',
     summary: [
       'Vercel renders and serves the pages. Supabase stores the project write-ups in Postgres and tells Vercel to rebuild a page when a row changes. A Cloudflare Worker caches GitHub activity at the edge and serves screenshots from R2, and an AWS Lambda function handles the contact form.',
       'Each workload sits on the platform whose strengths fit it, and every free allowance was checked against the expected use before anything was deployed.',
@@ -459,21 +459,7 @@ export const projects: Project[] = [
       'Edge and regional platforms suit different jobs. The Worker answers from a city near the visitor with no cold start, while Lambda runs full Python close to the data in Sydney.',
       'The cheapest AWS option is often not the default. Function URLs, provisioned capacity and Parameter Store keep the stack at A$0.',
     ],
-    media: [
-      {
-        src: 'multi-cloud-portfolio/architecture.webp',
-        caption: 'How the four platforms connect.',
-        alt: 'Architecture diagram of the site. The visitor’s browser loads pages from Vercel, screenshots from Cloudflare and sends the contact form to AWS, while Vercel reads content from Supabase.',
-        width: 1600,
-        height: 900,
-      },
-      {
-        src: 'multi-cloud-portfolio/platforms.webp',
-        alt: 'A card describing Cloudflare’s role in the site, listing its strengths, weaknesses, the services used and what happens at the free limit.',
-        width: 1600,
-        height: 908,
-      },
-    ],
+    media: [],
     featured: false,
     sortOrder: 8,
   },
