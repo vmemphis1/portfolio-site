@@ -1,6 +1,5 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { providers, type Project, type ProviderId } from '@portfolio/content';
+import { providers, type ProviderId } from '@portfolio/content';
 import { ArchitectureDiagram } from './architecture-diagram';
 import { hostName, ProviderDot, ProviderLabel } from './provider';
 import { ExternalLink, stagger } from './ui';
@@ -63,10 +62,7 @@ function Disclosure({ summary, children }: { summary: ReactNode; children: React
  * How this site splits its work across four platforms and stays inside every free tier. Shown on the
  * multi-cloud portfolio's own project page.
  */
-export function MultiCloudDetails({ projects }: { projects: Project[] }) {
-  const others = projects.filter((p) => p.slug !== MULTI_CLOUD_SLUG);
-  const ordered = [...others.filter((p) => p.hosting.host !== 'local'), ...others.filter((p) => p.hosting.host === 'local')];
-
+export function MultiCloudDetails() {
   return (
     <>
       <Block id="architecture" title="Architecture">
@@ -199,35 +195,6 @@ export function MultiCloudDetails({ projects }: { projects: Project[] }) {
             <li key={item}>{item}</li>
           ))}
         </ul>
-      </Block>
-
-      <Block id="hosting" title="Where each project runs">
-        <div className="border-b border-line">
-          {ordered.map((project) => (
-            <Disclosure
-              key={project.slug}
-              summary={
-                <span className="flex flex-1 flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                  <span className="text-[18px]">{project.title}</span>
-                  <ProviderLabel id={project.hosting.host} className="text-[14px] text-ink-3" />
-                </span>
-              }
-            >
-              <div className="space-y-3 text-[15px] leading-relaxed text-ink-2">
-                <p>{project.hosting.rationale}</p>
-                {project.hosting.suggested ? (
-                  <p>
-                    <span className="text-ink">If hosted, {hostName[project.hosting.suggested.host]}.</span>{' '}
-                    {project.hosting.suggested.rationale}
-                  </p>
-                ) : null}
-                <Link href={`/projects/${project.slug}`} className="link-under inline-block text-ink">
-                  View project
-                </Link>
-              </div>
-            </Disclosure>
-          ))}
-        </div>
       </Block>
     </>
   );

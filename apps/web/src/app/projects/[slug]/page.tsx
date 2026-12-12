@@ -144,7 +144,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         </ol>
       </section>
 
-      {project.slug === MULTI_CLOUD_SLUG ? <MultiCloudDetails projects={projects} /> : null}
+      {project.slug === MULTI_CLOUD_SLUG ? <MultiCloudDetails /> : null}
 
       {project.media.length > 0 ? (
         <div className="mt-16 space-y-12">
