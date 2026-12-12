@@ -5,7 +5,7 @@ import { useChat } from './portfolio-chat';
 import { cx } from './ui';
 
 const IDLE = 'Ask about my work…';
-const EXAMPLES = ['What did the volatility study find?', 'Which projects use PyTorch?', 'How does this site run for A$0?'];
+const EXAMPLES = ['What did the volatility study find?', 'Which projects use PyTorch?', 'How does this site run for $0?'];
 
 /**
  * The home page's inline prompt. While it is empty and unfocused it types out example questions, and the

@@ -34,7 +34,7 @@ const guardrails = [
   'The contact function checks the visit pass before it writes anything or sends an email.',
   'DynamoDB runs on one provisioned read and write unit, so heavy traffic is throttled rather than billed.',
   'Messages expire after 90 days and logs after one week.',
-  'An AWS budget warns if the month’s forecast passes US$1, about A$1.50.',
+  'An AWS budget warns if the month’s forecast passes US$1, about $1.50.',
 ];
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -192,7 +192,7 @@ export async function MultiCloudDetails() {
                 <ProviderLabel id={provider.id} className="text-ink-2" />
                 <span className="mt-0.5 block pl-[18px] text-[13px]">{limitOutcome[provider.id]}</span>
               </dt>
-              <dd className="text-[2.2rem] leading-none tracking-[-0.02em]">A$0</dd>
+              <dd className="text-[2.2rem] leading-none tracking-[-0.02em]">$0</dd>
             </div>
           ))}
         </dl>
