@@ -1,8 +1,12 @@
 import type { ReactNode } from 'react';
 import { providers, type ProviderId } from '@portfolio/content';
 import { ArchitectureDiagram } from './architecture-diagram';
+import { config, passEnabled } from '@/lib/config';
+import { getContent } from '@/lib/content';
+import { formatDate, timeAgo } from '@/lib/format';
+import { getGithubActivity } from '@/lib/github';
 import { hostName, ProviderDot, ProviderLabel } from './provider';
-import { ExternalLink, stagger } from './ui';
+import { cx, ExternalLink, stagger } from './ui';
 
 /** The project whose page explains how this site itself is built. */
 export const MULTI_CLOUD_SLUG = 'multi-cloud-portfolio';
@@ -58,11 +62,37 @@ function Disclosure({ summary, children }: { summary: ReactNode; children: React
   );
 }
 
+function Status({ live }: { live: boolean }) {
+  return (
+    <span className={cx('inline-flex items-center gap-1.5 font-sans text-[12px]', live ? 'text-good-text' : 'text-ink-3')}>
+      <span aria-hidden className={cx('size-1.5 rounded-full', live ? 'bg-good' : 'border border-ink-3')} />
+      {live ? 'Live' : 'Fallback'}
+    </span>
+  );
+}
+
 /**
  * How this site splits its work across four platforms and stays inside every free tier. Shown on the
  * multi-cloud portfolio's own project page.
  */
-export function MultiCloudDetails() {
+export async function MultiCloudDetails() {
+  const [{ source }, github] = await Promise.all([getContent(), getGithubActivity()]);
+  const mediaLive = !config.mediaUrl.startsWith('/');
+
+  // Each service has a fallback, so the site keeps working when one is down. This shows which is in use.
+  const services = [
+    { label: 'Content', live: source.kind === 'supabase', value: source.kind === 'supabase' ? 'Supabase Postgres' : 'Bundled copy' },
+    {
+      label: 'GitHub activity',
+      live: github.source === 'edge',
+      value: github.source === 'edge' ? `Worker cache, ${timeAgo(github.refreshedAt)}` : `Snapshot, ${formatDate(github.refreshedAt)}`,
+    },
+    { label: 'Screenshots', live: mediaLive, value: mediaLive ? 'Cloudflare R2' : 'Bundled files' },
+    { label: 'AI chat', live: Boolean(config.edgeUrl), value: config.edgeUrl ? 'Cloudflare Workers AI' : 'Local site search' },
+    { label: 'Visit check', live: passEnabled, value: passEnabled ? 'Cloudflare Turnstile' : 'Not connected' },
+    { label: 'Contact form', live: Boolean(config.contactUrl && passEnabled), value: config.contactUrl ? 'AWS Lambda, Sydney' : 'Not connected' },
+  ];
+
   return (
     <>
       <Block id="architecture" title="Architecture">
@@ -85,6 +115,20 @@ export function MultiCloudDetails() {
                 <span className="sr-only">, using {flow.providers.map((id) => hostName[id]).join(' and ')}</span>
               </dt>
               <dd className="mt-1 text-[15px] leading-relaxed text-pretty text-ink-2">{flow.body}</dd>
+            </div>
+          ))}
+        </dl>
+      </Block>
+
+      <Block id="status" title="Live status">
+        <dl className="border-b border-line">
+          {services.map((row) => (
+            <div key={row.label} className="flex items-baseline justify-between gap-4 border-t border-line py-3.5">
+              <dt className="text-[16px]">{row.label}</dt>
+              <dd className="flex items-baseline gap-3 text-right text-[15px] text-ink-2">
+                {row.value}
+                <Status live={row.live} />
+              </dd>
             </div>
           ))}
         </dl>
