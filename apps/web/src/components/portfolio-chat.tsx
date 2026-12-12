@@ -40,12 +40,12 @@ export function starterPromptsFor(pathname: string, knowledge: ChatKnowledge): s
   const match = pathname.match(/^\/projects\/([a-z0-9-]+)/i);
   const project = match?.[1] ? knowledge.content.projects.find((p) => p.slug === match[1]) : null;
   if (project?.slug === 'multi-cloud-portfolio') {
-    return ['How does this site stay at A$0 a month?', 'Why AWS for the contact form?', 'What happens when a free tier runs out?'];
+    return ['How does this site stay at $0 a month?', 'Why AWS for the contact form?', 'What happens when a free tier runs out?'];
   }
   if (project) {
     return [`What did ${project.title} find?`, `What was ${project.title} built with?`, 'What else has Vahid built?'];
   }
-  return ['What did the volatility study find?', 'Which projects use Python?', 'How does this site run for A$0?'];
+  return ['What did the volatility study find?', 'Which projects use Python?', 'How does this site run for $0?'];
 }
 
 interface ChatContextValue {

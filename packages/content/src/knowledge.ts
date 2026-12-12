@@ -414,7 +414,7 @@ export function buildSystemPrompt(options: PromptOptions): string {
       .join('\n\n')}`,
     [
       '## Site Architecture Summary',
-      'This portfolio runs across four free tiers at A$0/month: Vercel serves static Next.js pages (Sydney functions), Supabase stores projects and skills in Postgres with read-only RLS and pg_net revalidation, Cloudflare runs the edge Worker (Workers AI for this chat on the hard-capped 10,000 Neurons/day free allowance, a SQLite Durable Object for chat limits, KV for 6-hourly GitHub cache, R2 for egress-free screenshots, Turnstile for bot checks), and AWS runs the contact form pipeline (Python Lambda function URL in Sydney, provisioned 1-unit DynamoDB with 90-day TTL, SNS email, US$1 budget alert).',
+      'This portfolio runs across four free tiers at $0/month: Vercel serves static Next.js pages (Sydney functions), Supabase stores projects and skills in Postgres with read-only RLS and pg_net revalidation, Cloudflare runs the edge Worker (Workers AI for this chat on the hard-capped 10,000 Neurons/day free allowance, a SQLite Durable Object for chat limits, KV for 6-hourly GitHub cache, R2 for egress-free screenshots, Turnstile for bot checks), and AWS runs the contact form pipeline (Python Lambda function URL in Sydney, provisioned 1-unit DynamoDB with 90-day TTL, SNS email, US$1 budget alert).',
     ].join('\n'),
   ];
 
@@ -438,7 +438,7 @@ export function answerLocally(options: PromptOptions): string {
 
   if (!q || /^(hi|hello|hey|gday|help|what can you (do|answer))\b/.test(q)) {
     return [
-      `I can answer questions about **${profile.name}** using the information on this site — his background, all ${content.projects.length} projects, technical skills, and how the site runs at A$0 a month across four cloud platforms.`,
+      `I can answer questions about **${profile.name}** using the information on this site — his background, all ${content.projects.length} projects, technical skills, and how the site runs at $0 a month across four cloud platforms.`,
       `Try asking about a specific project like [Kindred](/projects/kindred) or [carrybot](/projects/carrybot), his Python or cloud experience, or [how this site runs](/projects/${STACK_PROJECT}).`,
     ].join('\n\n');
   }
@@ -546,7 +546,7 @@ export function answerLocally(options: PromptOptions): string {
       ].join('\n\n');
     }
     return [
-      `This portfolio runs at **A$0 a month** across four free tiers:`,
+      `This portfolio runs at **$0 a month** across four free tiers:`,
       providers.map((p) => `- **[${p.name}](/projects/${STACK_PROJECT}#${p.id}):** ${p.role}.`).join('\n'),
       `This chat assistant itself uses Cloudflare Workers AI (hard-capped at 10,000 free neurons a day) with a local browser fallback when offline or over quota. See [Multi-cloud portfolio](/projects/${STACK_PROJECT}#architecture) for the full architecture and free tier budget.`,
     ].join('\n\n');

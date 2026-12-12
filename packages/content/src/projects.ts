@@ -24,7 +24,7 @@ export const projects: Project[] = [
     highlights: [
       { label: 'Names', value: '2,480+' },
       { label: 'Cultural origins', value: '144+' },
-      { label: 'Hosting cost', value: 'A$0 a month' },
+      { label: 'Hosting cost', value: '$0 a month' },
     ],
     tech: ['React 19', 'TypeScript', 'Vite', 'Tailwind CSS 4', 'Cloudflare Workers', 'Workers AI', 'D1', 'KV', 'WebAuthn', 'Google OAuth'],
     learningObjectives: [
@@ -373,7 +373,7 @@ export const projects: Project[] = [
         'One Worker runs the whole Next.js app through vinext on paulbluett.com, with stories in D1 and photos in a private R2 bucket. Rendered pages stay in memory until a story changes, because the free plan allows only about 10\u00a0ms of CPU per request.',
     },
     highlights: [
-      { label: 'Hosting cost', value: 'A$0 a month' },
+      { label: 'Hosting cost', value: '$0 a month' },
       { label: 'CPU limit per request', value: '10\u00a0ms' },
       { label: 'Database backups', value: 'Weekly' },
     ],
@@ -432,7 +432,7 @@ export const projects: Project[] = [
     },
     highlights: [
       { label: 'Platforms', value: '4' },
-      { label: 'Monthly cost', value: 'A$0' },
+      { label: 'Monthly cost', value: '$0' },
       { label: 'Data region', value: 'Sydney' },
     ],
     tech: ['Next.js 16', 'React 19', 'TypeScript', 'Tailwind CSS 4', 'Supabase', 'Cloudflare Workers', 'KV', 'R2', 'AWS Lambda', 'DynamoDB', 'SNS', 'AWS CDK', 'Turnstile', 'Vitest', 'pytest'],
@@ -457,7 +457,7 @@ export const projects: Project[] = [
       'Free tiers fail in different ways. Cloudflare and Vercel stop serving at the limit, Supabase pauses idle projects and AWS keeps billing, so each needs a different guardrail.',
       'Static generation is the best resilience tool. Visitors never wait on the database, so a paused Supabase project cannot take the site down.',
       'Edge and regional platforms suit different jobs. The Worker answers from a city near the visitor with no cold start, while Lambda runs full Python close to the data in Sydney.',
-      'The cheapest AWS option is often not the default. Function URLs, provisioned capacity and Parameter Store keep the stack at A$0.',
+      'The cheapest AWS option is often not the default. Function URLs, provisioned capacity and Parameter Store keep the stack at $0.',
     ],
     media: [],
     featured: false,
